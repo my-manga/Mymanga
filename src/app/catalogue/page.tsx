@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import Form from "next/form";
+import Link from "next/link";
+import { followEdition } from "@/app/actions";
+import { Header } from "@/components/header";
+import { requireUser } from "@/lib/supabase/server";
+import { searchKey } from "@/lib/text";
+
+export const metadata: Metadata = { title: "Catalogue" };
+const LIMIT = 50;
+
+type Row = { id: number; name: string; publisher: { name: string }; series: { title: string }; volume: { count: number }[]; follow: { edition_id: number }[] };
+
+export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const { supabase } = await requireUser();
+  const { q } = await searchParams;
+  const query = typeof q === "string" ? q : "";
+  // searchKey ne garde que lettres, chiffres et espaces : aucun joker ILIKE ne passe.
+  // Chaque mot doit être présent, pas forcément à la suite : « kaiju 8 » trouve « Kaiju n° 8 ».
+  let search = supabase.from("edition")
+    .select("id, name, publisher(name), series!inner(title, search_key), volume(count), follow(edition_id)")
+    .order("series(title)").order("id").limit(LIMIT + 1);
+  for (const word of searchKey(query).split(" ").filter(Boolean).slice(0, 8)) {
+    search = search.ilike("series.search_key", `%${word}%`);
+  }
+  const { data, error } = await search;
+  if (error) throw error;
+  const rows = data as unknown as Row[];
+
+  return (
+    <>
+      <Header />
+      <main className="mx-auto max-w-3xl px-4 pb-16">
+        <h1 className="font-display text-3xl">Catalogue</h1>
+        <Form action="/catalogue" className="mt-5 flex gap-2">
+          <label className="sr-only" htmlFor="q">Titre de la série</label>
+          <input className="field" id="q" name="q" type="search" defaultValue={query} placeholder="Titre de la série" />
+          <button className="button">Chercher</button>
+        </Form>
+        {rows.length === 0 && <p className="mt-6">{query ? `Aucune série ne correspond à « ${query} ». Essaie un seul mot du titre.` : "Le catalogue est vide. Lance l'import pour le remplir."}</p>}
+        <ul className="mt-6 divide-y-2 divide-ink/15">
+          {rows.slice(0, LIMIT).map((e) => (
+            <li key={e.id} className="flex items-center justify-between gap-4 py-3">
+              <div>
+                <h2 className="text-lg font-bold">{e.series.title}</h2>
+                <p className="text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}, {e.volume[0]?.count ?? 0} tomes</p>
+              </div>
+              {e.follow.length ? <Link className="button-quiet shrink-0" href={`/edition/${e.id}`}>Voir mes tomes</Link> : (
+                <form action={followEdition}>
+                  <input type="hidden" name="edition" value={e.id} />
+                  <button className="button shrink-0">Suivre<span className="sr-only"> {e.series.title}</span></button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+        {rows.length > LIMIT && <p className="mt-4">Seules les {LIMIT} premières séries sont affichées. Précise ta recherche.</p>}
+      </main>
+    </>
+  );
+}
