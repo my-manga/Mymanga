@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeQcDate } from "@/lib/dates";
+import { toIsbn13 } from "@/lib/isbn";
 import { formatRanges, parseRanges } from "@/lib/ranges";
 import { searchKey } from "@/lib/text";
 import { parseDate, parsePrice, parsePublisher } from "../scripts/import-lib";
@@ -39,4 +40,10 @@ it("lit les valeurs du CSV", () => {
   expect(parseDate("2024-12")).toEqual({ on: "2024-12-01", precision: "month" });
   expect([parseDate("2024-13"), parseDate("2025-02-30"), parseDate("bientôt")]).toEqual([null, null, null]);
   expect(parsePublisher("Crunchyroll Éditions (ex-Kazé)")).toEqual({ name: "Crunchyroll Éditions", aliases: ["Kazé"] });
+});
+
+it("valide et convertit les ISBN", () => {
+  expect(toIsbn13("978-2-344-06281-4")).toBe("9782344062814");
+  expect(toIsbn13("2-07-036822-X")).toBe("9782070368228"); // ancien ISBN-10
+  for (const bad of ["9782344062815", "2070368229", "0123456789012", "", "abc"]) expect(toIsbn13(bad)).toBeNull();
 });

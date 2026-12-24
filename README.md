@@ -30,6 +30,9 @@ npm run import -- --series import/series.csv --tomes import/tomes.csv --user ton
 - Colonnes des tomes : `Série`, `Éditeur`, `Tome`; facultatives : `Édition`, `Sortie France`, `Sortie Québec`, `Prix QC ($ CA)`, `ISBN`, `Lien d'achat`.
 - Date au mois près : écris `2024-12`, pas `2024-12-01`.
 
+## Scanner
+La caméra exige HTTPS, sauf sur `localhost`. Un ISBN inconnu s'associe une fois à un tome, pour ce compte seulement. La table `isbn_miss` compte les codes inconnus : ce sont les premiers à ajouter au catalogue.
+
 ## Vérifier
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build

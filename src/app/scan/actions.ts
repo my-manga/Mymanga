@@ -1,0 +1,57 @@
+"use server";
+
+import { toIsbn13 } from "@/lib/isbn";
+import { requireUser } from "@/lib/supabase/server";
+
+export type Found = { volume_id: number; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; owned: boolean };
+export type ScanResult = { isbn: string; found: Found | null };
+
+type Client = Awaited<ReturnType<typeof requireUser>>["supabase"];
+
+async function find(supabase: Client, isbn: string): Promise<Found | null> {
+  const { data, error } = await supabase.rpc("find_isbn", { isbn });
+  if (error) throw error;
+  return (data as Found[])[0] ?? null;
+}
+
+function checked(raw: string) {
+  const isbn = toIsbn13(raw);
+  if (!isbn) throw new Error("ISBN invalide");
+  return isbn;
+}
+
+export async function lookupIsbn(raw: string): Promise<ScanResult> {
+  const { supabase } = await requireUser();
+  const isbn = checked(raw);
+  const found = await find(supabase, isbn);
+  if (!found) {
+    const { error } = await supabase.rpc("report_isbn_miss", { isbn });
+    if (error) console.error("report_isbn_miss", error.code); // une statistique ne bloque pas le scan
+  }
+  return { isbn, found };
+}
+
+export async function addScanned(raw: string): Promise<ScanResult> {
+  const { supabase, userId } = await requireUser();
+  const isbn = checked(raw);
+  const found = await find(supabase, isbn);
+  if (found && !found.owned) {
+    const { error } = await supabase.from("copy").insert({ user_id: userId, volume_id: found.volume_id });
+    if (error) throw error;
+    found.owned = true;
+  }
+  return { isbn, found };
+}
+
+/** Associe l'ISBN à un tome, sans l'ajouter : on peut scanner en librairie avant d'acheter. */
+export async function linkIsbn(raw: string, edition: number, number: number): Promise<ScanResult | { error: string }> {
+  const { supabase, userId } = await requireUser();
+  const isbn = checked(raw);
+  const { data: volume, error } = await supabase.from("volume").select("id")
+    .eq("edition_id", edition).eq("number", number).maybeSingle();
+  if (error) throw error;
+  if (!volume) return { error: `Le tome ${number} n'est pas au catalogue pour cette série.` };
+  const link = await supabase.from("isbn_link").upsert({ user_id: userId, isbn13: isbn, volume_id: volume.id });
+  if (link.error) throw link.error;
+  return { isbn, found: await find(supabase, isbn) };
+}
