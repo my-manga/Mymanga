@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Disclosure } from "@/components/buy";
 import { Header } from "@/components/header";
 import { requireUser } from "@/lib/supabase/server";
 import { Scanner } from "./scanner";
@@ -14,7 +15,7 @@ export default async function ScanPage() {
       <Header />
       <main className="mx-auto max-w-xl px-4 pb-16">
         <h1 className="font-display text-3xl">Scanner un tome</h1>
-        <Scanner editions={data.map((e) => ({ id: e.edition_id, name: e.edition_name === "Simple" ? e.title : `${e.title}, édition ${e.edition_name}` }))} />
+        <Scanner editions={data.map((e) => ({ id: e.edition_id, name: e.edition_name === "Simple" ? e.title : `${e.title}, édition ${e.edition_name}` }))} disclosure={<Disclosure />} />
       </main>
     </>
   );

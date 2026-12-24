@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState, useTransition, type SubmitEvent } from "react";
+import { useCallback, useState, useTransition, type ReactNode, type SubmitEvent } from "react";
 import { toIsbn13 } from "@/lib/isbn";
 import { addScanned, linkIsbn, lookupIsbn, type ScanResult } from "./actions";
 import { Camera } from "./camera";
@@ -14,7 +14,7 @@ const keepFields = (handle: (form: FormData) => void) => (e: SubmitEvent<HTMLFor
 };
 const FAILED = "La recherche n'a pas abouti. Vérifie ta connexion et réessaie.";
 
-export function Scanner({ editions }: { editions: Edition[] }) {
+export function Scanner({ editions, disclosure }: { editions: Edition[]; disclosure: ReactNode }) {
   const [result, setResult] = useState<ScanResult | null>(null);
   const [added, setAdded] = useState(false);
   const [error, setError] = useState("");
@@ -63,7 +63,7 @@ export function Scanner({ editions }: { editions: Edition[] }) {
     );
   }
 
-  const { found, isbn } = result;
+  const { found, isbn, buy } = result;
   return (
     <div className="mt-5 space-y-5">
       {found ? (
@@ -77,6 +77,12 @@ export function Scanner({ editions }: { editions: Edition[] }) {
             {!found.owned && <button className="button" disabled={pending} onClick={() => run(() => addScanned(isbn), () => setAdded(true))}>Ajouter à ma collection</button>}
             <button className={found.owned ? "button" : "button-quiet"} disabled={pending} onClick={again}>Scanner un autre tome</button>
           </div>
+          {!found.owned && (
+            <div>
+              <a className="inline-flex min-h-11 items-center font-bold underline underline-offset-4" href={buy} target="_blank" rel="sponsored noopener">Acheter sur leslibraires.ca</a>
+              {disclosure}
+            </div>
+          )}
           <Link className="inline-flex min-h-11 items-center underline" href={`/tome/${found.volume_id}`}>Voir la date et les prix</Link>
         </>
       ) : (

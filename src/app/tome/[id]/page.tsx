@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { toggleVolume } from "@/app/actions";
+import { Buy, BuyLink, Disclosure } from "@/components/buy";
 import { Header } from "@/components/header";
 import { Offer } from "@/components/offer";
+import { buyUrl } from "@/lib/buy";
 import { describeQcDate } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
@@ -11,7 +13,7 @@ import type { VolumeQc } from "@/lib/types";
 export const metadata: Metadata = { title: "Fiche du tome" };
 
 type Volume = {
-  id: number; number: number | null; label: string | null; copy: { id: number }[]; volume_isbn: { isbn13: string }[];
+  id: number; number: number | null; label: string | null; copy: { id: number }[]; volume_isbn: { isbn13: string; published_year: number | null }[];
   edition: { id: number; name: string; publisher: { name: string }; series: { title: string } };
   offer: { price_cents: number | null; url: string; checked_at: string; retailer: { name: string } }[];
 };
@@ -20,17 +22,21 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
   const { supabase } = await requireUser();
   const { id } = await params;
   if (!/^\d{1,15}$/.test(id)) notFound();
-  const [volume, qc] = await Promise.all([
-    supabase.from("volume").select("id, number, label, copy(id), volume_isbn(isbn13), edition(id, name, publisher(name), series(title)), offer(price_cents, url, checked_at, retailer(name))").eq("id", id).maybeSingle(),
+  const [volume, qc, best] = await Promise.all([
+    supabase.from("volume").select("id, number, label, copy(id), volume_isbn(isbn13, published_year), edition(id, name, publisher(name), series(title)), offer(price_cents, url, checked_at, retailer(name))").eq("id", id).maybeSingle(),
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("volume_id", id).maybeSingle(),
+    supabase.from("best_isbn").select("isbn13").eq("volume_id", id).maybeSingle(),
   ]);
-  const error = volume.error ?? qc.error;
+  const error = volume.error ?? qc.error ?? best.error;
   if (error) throw error;
   if (!volume.data || !qc.data) notFound();
   const v = volume.data as unknown as Volume;
   const date = qc.data as VolumeQc;
   const owned = v.copy.length > 0;
-  const offers = v.offer.toSorted((a, b) => (a.price_cents ?? Infinity) - (b.price_cents ?? Infinity));
+  const isbn = best.data?.isbn13 as string | undefined;
+  const others = v.volume_isbn.filter((i) => i.isbn13 !== isbn);
+  // leslibraires.ca a son propre bouton : ici, seulement les prix relevés ailleurs.
+  const offers = v.offer.filter((o) => o.retailer.name !== "leslibraires.ca").toSorted((a, b) => (a.price_cents ?? Infinity) - (b.price_cents ?? Infinity));
 
   return (
     <>
@@ -48,12 +54,22 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
           <input type="hidden" name="edition" value={v.edition.id} />
           <input type="hidden" name="volume" value={v.id} />
           <input type="hidden" name="owned" value={owned ? "1" : "0"} />
-          <button className={owned ? "button-quiet" : "button"}>{owned ? "Retirer de ma collection" : "Ajouter à ma collection"}</button>
+          <button className="button-quiet">{owned ? "Retirer de ma collection" : "Ajouter à ma collection"}</button>
         </form>
         <section>
-          <h2 className="text-xl font-bold">En librairie</h2>
-          {offers.length === 0 ? <p className="mt-1">Aucun prix connu pour ce tome.</p> : (
-            <ul>{offers.map((o) => (
+          <h2 className="text-xl font-bold">Acheter</h2>
+          {isbn ? (
+            <div className="mt-2 space-y-2">
+              <Buy isbn={isbn} primary={!owned} />
+              <p>Tu choisis ta librairie indépendante sur leur site.</p>
+              {others.length > 0 && (
+                <ul>{others.map((i) => <li key={i.isbn13}><BuyLink url={buyUrl(i.isbn13)}>Autre version{i.published_year ? `, ${i.published_year}` : ""} ({i.isbn13})</BuyLink></li>)}</ul>
+              )}
+              <Disclosure />
+            </div>
+          ) : <p className="mt-1">On n&apos;a pas encore l&apos;ISBN de ce tome.</p>}
+          {offers.length > 0 && (
+            <ul className="mt-4">{offers.map((o) => (
               <li key={o.url}>
                 <Offer url={o.url} retailer={o.retailer.name} cents={o.price_cents} />
                 <p className="text-soft">Vérifié le {new Date(o.checked_at).toLocaleDateString("fr-CA", { dateStyle: "long", timeZone: "America/Toronto" })}, avant taxes</p>
@@ -61,7 +77,7 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
             ))}</ul>
           )}
         </section>
-        {v.volume_isbn.length > 0 && <p>ISBN : {v.volume_isbn.map((i) => i.isbn13).join(", ")}</p>}
+        {isbn && <p>ISBN : {isbn}</p>}
         <Link className="inline-flex min-h-11 items-center underline" href={`/edition/${v.edition.id}`}>Voir tous mes tomes de cette série</Link>
       </main>
     </>

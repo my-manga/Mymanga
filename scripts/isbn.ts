@@ -28,16 +28,17 @@ try {
       const edition = e;
       const numbers = edition.numbers.map(Number);
       try {
-        const { isbns, note } = matchVolumes(edition.title, numbers, await fetchRecords(edition.title));
+        const { isbns, details, note } = matchVolumes(edition.title, numbers, await fetchRecords(edition.title));
         const missing = numbers.filter((n) => ![...isbns.values()].includes(n)).sort((a, b) => a - b);
         report.push({ Série: edition.title, Trouvés: `${numbers.length - missing.length}/${numbers.length}`, Remarque: note ?? (missing.length ? `sans ISBN : ${missing.slice(0, 12).join(", ")}${missing.length > 12 ? "…" : ""}` : "") });
         if (isbns.size) save.push(async () => {
           // Un ISBN déjà saisi à la main n'est jamais remplacé.
           await db.query(
-            `insert into volume_isbn (isbn13, volume_id, source_id)
-             select x.isbn, v.id, $4 from unnest($1::text[], $2::numeric[]) as x(isbn, number)
-             join volume v on v.edition_id = $3 and v.number = x.number on conflict (isbn13) do nothing`,
-            [[...isbns.keys()], [...isbns.values()], edition.id, source]);
+            `insert into volume_isbn (isbn13, volume_id, source_id, published_year, list_price_eur)
+             select x.isbn, v.id, $4, x.year, x.price from unnest($1::text[], $2::numeric[], $5::int[], $6::numeric[]) as x(isbn, number, year, price)
+             join volume v on v.edition_id = $3 and v.number = x.number
+             on conflict (isbn13) do update set published_year = excluded.published_year, list_price_eur = excluded.list_price_eur`,
+            [[...isbns.keys()], [...isbns.values()], edition.id, source, [...isbns.keys()].map((i) => details.get(i)!.year), [...isbns.keys()].map((i) => details.get(i)!.price)]);
         });
       } catch (err) {
         report.push({ Série: edition.title, Trouvés: "échec", Remarque: (err as Error).message });

@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { affiliateId, buyUrl } from "@/lib/buy";
 import { alertConfig, sendAlerts, type DueAlert } from "@/lib/alerts";
 import { collectionToCsv, matchEditions, parseCollection } from "@/lib/collection-csv";
 import { readCsv } from "@/lib/csv";
@@ -37,7 +38,7 @@ describe("CSV de collection", () => {
 
 describe("ISBN de la BnF", () => {
   const rec = (setId: string | null, number: number | null, isbn: string, more: Partial<BnfRecord> = {}): BnfRecord =>
-    ({ setId, setTitle: "Naruto", number, isbns: [isbn], publisher: "kana", price: 6.85, height: "18 cm", french: true, ...more });
+    ({ setId, setTitle: "Naruto", number, isbns: [isbn], publisher: "kana", price: 6.85, height: "18 cm", year: 2010, french: true, ...more });
   const main = range(1, 6).map((n) => rec("A", n, `main${n}`));
 
   it("lit les numéros sans confondre les regroupements", () => {
@@ -99,6 +100,14 @@ describe("base de données du MVP", () => {
     await t.as("postgres");
     expect(await due()).toEqual([]);
   });
+  it("choisit l'ISBN à vendre : saisi à la main, puis récent, puis le moins cher", async () => {
+    await rows(`insert into source (name, kind) values ('BnF', 'feed')`);
+    await rows(`insert into volume_isbn (isbn13, volume_id, source_id, published_year, list_price_eur)
+      select x.i, v.id, s.id, x.y, x.p from (values (1, '9782723442275', 2003, 6.5), (1, '9782344041420', 2020, 6.9), (1, '9782344062814', 2020, 14.9),
+        (2, '9782723442282', 2003, 6.5)) x(n, i, y, p) join volume v on v.number = x.n join source s on s.name = 'BnF'`);
+    await rows(`insert into volume_isbn (isbn13, volume_id, source_id) select '9782344041437', v.id, s.id from volume v, source s where v.number = 2 and s.kind = 'manual'`);
+    expect(await rows("select isbn13 from best_isbn order by volume_id")).toEqual([{ isbn13: "9782344041420" }, { isbn13: "9782344041437" }]);
+  });
   it("cache le jeton et les fonctions internes aux utilisateurs", async () => {
     await asUser(BOB, async () => {
       expect(await rows("select enabled from alert_setting")).toEqual([]);
@@ -115,9 +124,16 @@ describe("base de données du MVP", () => {
   });
 });
 
+it("bâtit le lien d'achat selon le modèle de leslibraires.ca", () => {
+  expect(buyUrl("9782344062814", "77")).toBe("https://www.leslibraires.ca/ISBN/9782344062814/?a=77");
+  expect(buyUrl("9782344062814", null)).toBe("https://www.leslibraires.ca/ISBN/9782344062814/");
+  expect(affiliateId({})).toBeNull();
+  expect(() => affiliateId({ LESLIBRAIRES_AFFILIATE_ID: "a=77" })).toThrow();
+});
+
 describe("envoi des alertes", () => {
-  const env = { RESEND_API_KEY: "k", ALERT_FROM: "MyManga <a@example.com>", ALERT_ADDRESS: "1 rue X", SITE_URL: "https://exemple.ca/" };
-  const alert = (id: number): DueAlert => ({ user_id: `u${id}`, email: `u${id}@example.com`, token: "tok", items: [{ volume_id: id, title: "A <b>", number: 3, label: null, edition_name: "Simple", confirmed: false }] });
+  const env = { RESEND_API_KEY: "k", ALERT_FROM: "MyManga <a@example.com>", ALERT_ADDRESS: "1 rue X", SITE_URL: "https://exemple.ca/", LESLIBRAIRES_AFFILIATE_ID: "77" };
+  const alert = (id: number): DueAlert => ({ user_id: `u${id}`, email: `u${id}@example.com`, token: "tok", items: [{ volume_id: id, title: "A <b>", number: 3, label: null, edition_name: "Simple", confirmed: false, isbn13: "9782344062814" }] });
   it("refuse de partir sans adresse d'expéditeur", () => {
     expect(alertConfig({ ...env, ALERT_ADDRESS: undefined })).toBeNull();
   });
@@ -136,6 +152,8 @@ describe("envoi des alertes", () => {
     expect(seen[0]!.key).not.toBe(seen[1]!.key);
     expect(seen[1]!.body.html).toContain("A &lt;b&gt;");
     expect(seen[1]!.body.text).toMatch(/à confirmer[\s\S]*https:\/\/exemple\.ca\/desabonnement\?jeton=tok[\s\S]*1 rue X/);
+    expect(seen[1]!.body.html).toContain("https://www.leslibraires.ca/ISBN/9782344062814/?a=77");
+    expect(seen[1]!.body.text).toContain("Lien affilié");
     expect(seen[1]!.body.headers["List-Unsubscribe"]).toContain("/api/desabonnement?jeton=tok");
   });
 });

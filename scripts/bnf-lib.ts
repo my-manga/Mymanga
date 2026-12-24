@@ -4,9 +4,9 @@ import { searchKey } from "../src/lib/text";
 
 export type BnfRecord = {
   setId: string | null; setTitle: string; number: number | null;
-  isbns: string[]; publisher: string; price: number | null; height: string; french: boolean;
+  isbns: string[]; publisher: string; price: number | null; height: string; year: number | null; french: boolean;
 };
-export type Match = { isbns: Map<string, number>; note?: string };
+export type Match = { isbns: Map<string, number>; details: Map<string, { year: number | null; price: number | null }>; note?: string };
 
 const PAGE = 100;
 const MAX_RECORDS = 1500;
@@ -41,6 +41,7 @@ export function parseRecords(xml: string): { total: number; records: BnfRecord[]
         publisher: searchKey(get("210", "c")[0] ?? get("214", "c")[0] ?? ""),
         price: price ? Number(`${price[1]}.${price[2] || 0}`) : null,
         height: get("215", "d")[0] ?? "",
+        year: Number(/(?:19|20)\d{2}/.exec(get("210", "d")[0] ?? get("214", "d")[0] ?? "")?.[0]) || null,
         french: get("101", "a")[0] === "fre",
       };
     }),
@@ -55,6 +56,7 @@ const median = (xs: number[]) => xs.toSorted((a, b) => a - b)[Math.floor(xs.leng
  */
 export function matchVolumes(title: string, numbers: number[], records: BnfRecord[]): Match {
   const wanted = new Set(numbers);
+  const none = (note: string): Match => ({ isbns: new Map(), details: new Map(), note });
   const titles = new Set([searchKey(title), searchKey(title.split(" - ")[0]!)]);
   const usable = records.filter((r) => r.french && r.isbns.length > 0 && titles.has(searchKey(r.setTitle)));
 
@@ -63,15 +65,17 @@ export function matchVolumes(title: string, numbers: number[], records: BnfRecor
   const coverage = (rs: BnfRecord[]) => new Set(rs.map((r) => r.number).filter((n) => n !== null && wanted.has(n))).size;
   const ranked = [...sets.values()].map((rs) => ({ rs, n: coverage(rs) })).sort((a, b) => b.n - a.n);
   const [best, second] = ranked;
-  if (!best || best.n === 0) return { isbns: new Map(), note: "aucune édition numérotée trouvée" };
-  if (second && second.n > best.n * 0.75) return { isbns: new Map(), note: `deux éditions trop semblables (${best.n} et ${second.n} tomes), précise l'édition` };
-  if (best.n < numbers.length / 3) return { isbns: new Map(), note: `trop peu de tomes trouvés (${best.n} sur ${numbers.length})` };
+  if (!best || best.n === 0) return none("aucune édition numérotée trouvée");
+  if (second && second.n > best.n * 0.75) return none(`deux éditions trop semblables (${best.n} et ${second.n} tomes), précise l'édition`);
+  if (best.n < numbers.length / 3) return none(`trop peu de tomes trouvés (${best.n} sur ${numbers.length})`);
 
   const isbns = new Map<string, number>();
+  const details: Match["details"] = new Map();
   const conflicts = new Set<string>();
   const put = (r: BnfRecord) => r.isbns.forEach((i) => {
     if (isbns.has(i) && isbns.get(i) !== r.number) conflicts.add(i);
     isbns.set(i, r.number!);
+    details.set(i, { year: r.year, price: r.price });
   });
   best.rs.filter((r) => r.number !== null && wanted.has(r.number)).forEach(put);
 
@@ -87,7 +91,7 @@ export function matchVolumes(title: string, numbers: number[], records: BnfRecor
   }
   for (const rs of extra.values()) if (new Set(rs.flatMap((r) => r.isbns)).size === 1) put(rs[0]!);
   conflicts.forEach((i) => isbns.delete(i));
-  return { isbns };
+  return { isbns, details };
 }
 
 export async function fetchRecords(title: string): Promise<BnfRecord[]> {

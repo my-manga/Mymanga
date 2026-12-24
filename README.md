@@ -38,6 +38,11 @@ npm run isbn
 
 Cherche les ISBN manquants dans le catalogue de la Bibliothèque nationale de France (Licence Ouverte : garder la mention de la source sur `/confidentialite`). Seules les éditions « Simple » sont traitées. Dans le doute, l'outil laisse un trou et l'explique. Un ISBN saisi à la main n'est jamais remplacé.
 
+## Liens d'achat
+Les tomes manquants renvoient à leslibraires.ca par ISBN. Pour toucher la redevance : crée un compte client, coche la participation au [programme d'affiliation](https://www.leslibraires.ca/affiliation), puis mets ton identifiant dans `LESLIBRAIRES_AFFILIATE_ID`. La mention « Lien affilié » s'affiche alors toute seule.
+
+Leurs conditions d'utilisation interdisent l'accès automatisé et l'extraction de données : ne lis pas leurs prix ou leurs dates par script sans entente écrite.
+
 ## Scanner
 La caméra exige HTTPS, sauf sur `localhost`. Un ISBN inconnu s'associe une fois à un tome, pour ce compte seulement. La table `isbn_miss` compte les codes inconnus : ce sont les premiers à ajouter au catalogue.
 

@@ -12,6 +12,7 @@ export default function PrivacyPage() {
       <section><h2>La caméra</h2><p>Le code-barres est lu sur ton appareil. L&apos;image n&apos;est ni envoyée ni enregistrée.</p></section>
       <section><h2>Témoins</h2><p>Seuls des témoins de connexion sont utilisés. Sans eux, tu devrais entrer un code à chaque page.</p></section>
       <section><h2>Nos fournisseurs</h2><p>Supabase héberge les comptes et les données, Vercel fait fonctionner le site et Resend envoie les alertes. Certains peuvent traiter des données à l&apos;extérieur du Québec.</p></section>
+      <section><h2>Liens d&apos;achat</h2><p>Les boutons d&apos;achat mènent à leslibraires.ca, qui peut y placer ses propres témoins pour savoir que tu viens de MyManga. On ne lui transmet ni ton courriel ni ta collection. MyManga peut recevoir une redevance sur tes achats.</p></section>
       <section><h2>Tes droits</h2><p>Dans ton compte, tu peux exporter ta collection ou tout supprimer. La suppression est immédiate; des copies de sauvegarde peuvent rester quelques jours chez notre hébergeur.</p></section>
       <section><h2>Responsable</h2><p>{contact ? <>Pour une question, une correction ou une plainte : <a className="underline" href={`mailto:${contact}`}>{contact}</a>.</> : "Les coordonnées de la personne responsable seront affichées ici."}</p></section>
       <section><h2>Sources du catalogue</h2><p>Les ISBN proviennent en partie du catalogue général de la Bibliothèque nationale de France, sous Licence Ouverte, récupérés à partir de décembre 2026.</p></section>
