@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { affiliateId, buyUrl } from "@/lib/buy";
+import { affiliateId, amazonTag, amazonUrl, buyUrl } from "@/lib/buy";
 import { alertConfig, sendAlerts, type DueAlert } from "@/lib/alerts";
 import { collectionToCsv, matchEditions, parseCollection } from "@/lib/collection-csv";
 import { readCsv } from "@/lib/csv";
@@ -131,8 +131,15 @@ it("bâtit le lien d'achat selon le modèle de leslibraires.ca", () => {
   expect(() => affiliateId({ LESLIBRAIRES_AFFILIATE_ID: "a=77" })).toThrow();
 });
 
+it("bâtit le lien Amazon par ISBN, y compris en 979", () => {
+  expect(amazonUrl("9791042014209", "test-20")).toBe("https://www.amazon.ca/s?k=9791042014209&tag=test-20");
+  expect(amazonUrl("9791042014209", null)).toBe("https://www.amazon.ca/s?k=9791042014209");
+  expect(amazonTag({})).toBeNull();
+  expect(() => amazonTag({ AMAZON_ASSOCIATE_TAG: "test-20&x=1" })).toThrow();
+});
+
 describe("envoi des alertes", () => {
-  const env = { RESEND_API_KEY: "k", ALERT_FROM: "MyManga <a@example.com>", ALERT_ADDRESS: "1 rue X", SITE_URL: "https://exemple.ca/", LESLIBRAIRES_AFFILIATE_ID: "77" };
+  const env = { RESEND_API_KEY: "k", ALERT_FROM: "MyManga <a@example.com>", ALERT_ADDRESS: "1 rue X", SITE_URL: "https://exemple.ca/", LESLIBRAIRES_AFFILIATE_ID: "77", AMAZON_ASSOCIATE_TAG: "test-20" };
   const alert = (id: number): DueAlert => ({ user_id: `u${id}`, email: `u${id}@example.com`, token: "tok", items: [{ volume_id: id, title: "A <b>", number: 3, label: null, edition_name: "Simple", confirmed: false, isbn13: "9782344062814" }] });
   it("refuse de partir sans adresse d'expéditeur", () => {
     expect(alertConfig({ ...env, ALERT_ADDRESS: undefined })).toBeNull();
@@ -154,6 +161,7 @@ describe("envoi des alertes", () => {
     expect(seen[1]!.body.text).toMatch(/à confirmer[\s\S]*https:\/\/exemple\.ca\/desabonnement\?jeton=tok[\s\S]*1 rue X/);
     expect(seen[1]!.body.html).toContain("https://www.leslibraires.ca/ISBN/9782344062814/?a=77");
     expect(seen[1]!.body.text).toContain("Lien affilié");
+    expect(JSON.stringify(seen)).not.toMatch(/amazon/i); // interdit par Amazon.ca
     expect(seen[1]!.body.headers["List-Unsubscribe"]).toContain("/api/desabonnement?jeton=tok");
   });
 });

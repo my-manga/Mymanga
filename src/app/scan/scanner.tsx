@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useState, useTransition, type ReactNode, type SubmitEvent } from "react";
+import { ShopLinks } from "@/components/buy";
 import { toIsbn13 } from "@/lib/isbn";
 import { addScanned, linkIsbn, lookupIsbn, type ScanResult } from "./actions";
 import { Camera } from "./camera";
@@ -79,7 +80,7 @@ export function Scanner({ editions, disclosure }: { editions: Edition[]; disclos
           </div>
           {!found.owned && (
             <div>
-              <a className="inline-flex min-h-11 items-center font-bold underline underline-offset-4" href={buy} target="_blank" rel="sponsored noopener">Acheter sur leslibraires.ca</a>
+              <ShopLinks links={buy} />
               {disclosure}
             </div>
           )}

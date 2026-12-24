@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { toggleVolume } from "@/app/actions";
-import { Buy, BuyLink, Disclosure } from "@/components/buy";
+import { Buy, Disclosure } from "@/components/buy";
 import { Header } from "@/components/header";
 import { Offer } from "@/components/offer";
-import { buyUrl } from "@/lib/buy";
 import { describeQcDate } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
@@ -35,8 +34,8 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
   const owned = v.copy.length > 0;
   const isbn = best.data?.isbn13 as string | undefined;
   const others = v.volume_isbn.filter((i) => i.isbn13 !== isbn);
-  // leslibraires.ca a son propre bouton : ici, seulement les prix relevés ailleurs.
-  const offers = v.offer.filter((o) => o.retailer.name !== "leslibraires.ca").toSorted((a, b) => (a.price_cents ?? Infinity) - (b.price_cents ?? Infinity));
+  // Ces deux marchands ont leurs propres boutons : ici, seulement les prix relevés ailleurs.
+  const offers = v.offer.filter((o) => !/^(leslibraires|amazon)/i.test(o.retailer.name)).toSorted((a, b) => (a.price_cents ?? Infinity) - (b.price_cents ?? Infinity));
 
   return (
     <>
@@ -61,9 +60,14 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
           {isbn ? (
             <div className="mt-2 space-y-2">
               <Buy isbn={isbn} primary={!owned} />
-              <p>Tu choisis ta librairie indépendante sur leur site.</p>
+              <p>Sur leslibraires.ca, tu choisis ta librairie indépendante.</p>
               {others.length > 0 && (
-                <ul>{others.map((i) => <li key={i.isbn13}><BuyLink url={buyUrl(i.isbn13)}>Autre version{i.published_year ? `, ${i.published_year}` : ""} ({i.isbn13})</BuyLink></li>)}</ul>
+                <ul className="space-y-2">{others.map((i) => (
+                  <li key={i.isbn13}>
+                    <p>Autre version{i.published_year ? `, ${i.published_year}` : ""} ({i.isbn13})</p>
+                    <Buy isbn={i.isbn13} />
+                  </li>
+                ))}</ul>
               )}
               <Disclosure />
             </div>

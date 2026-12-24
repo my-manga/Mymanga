@@ -41,6 +41,8 @@ Cherche les ISBN manquants dans le catalogue de la Bibliothèque nationale de Fr
 ## Liens d'achat
 Les tomes manquants renvoient à leslibraires.ca par ISBN. Pour toucher la redevance : crée un compte client, coche la participation au [programme d'affiliation](https://www.leslibraires.ca/affiliation), puis mets ton identifiant dans `LESLIBRAIRES_AFFILIATE_ID`. La mention « Lien affilié » s'affiche alors toute seule.
 
+Amazon.ca est le deuxième choix, avec l'identifiant de suivi dans `AMAZON_ASSOCIATE_TAG`. Amazon [interdit ses liens affiliés dans les courriels](https://associates.amazon.ca/help/node/topic/GQ5CMSPVXBXSFDFV) : les alertes ne contiennent donc que leslibraires.ca et le lien vers la fiche.
+
 Leurs conditions d'utilisation interdisent l'accès automatisé et l'extraction de données : ne lis pas leurs prix ou leurs dates par script sans entente écrite.
 
 ## Scanner
