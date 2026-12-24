@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import pg from "pg";
-import { importCatalogue, readCsv } from "./import-lib";
+import { readCsv } from "../src/lib/csv";
+import { importCatalogue } from "./import-lib";
 
 const { values } = parseArgs({ options: {
   series: { type: "string" }, tomes: { type: "string" }, user: { type: "string" }, "dry-run": { type: "boolean" },

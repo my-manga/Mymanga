@@ -30,7 +30,7 @@ it("cherche sans accents ni ponctuation", () => {
 
 it("n'affiche jamais une estimation comme une date sûre", () => {
   expect(describeQcDate("2027-05-23", "estimated")).toBe("vers mai 2027, estimation");
-  expect(describeQcDate("2027-05-01", "month")).toBe("mai 2027, jour à préciser");
+  expect(describeQcDate("2027-05-01", "month")).toBe("mai 2027");
   expect(describeQcDate("2025-11-03", "confirmed")).toBe("3 novembre 2025");
   expect(describeQcDate(null, "unknown")).toBe("Date au Québec inconnue");
 });

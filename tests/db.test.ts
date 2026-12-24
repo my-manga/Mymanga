@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { importCatalogue, readCsv, type Report } from "../scripts/import-lib";
+import { readCsv } from "@/lib/csv";
+import { importCatalogue, type Report } from "../scripts/import-lib";
 import { ALICE, BOB, testDb } from "./helpers";
 
 const SERIES = readCsv(`Série,Éditeur,Tomes parus en français,Tomes possédés (à entrer),Statut de la série
@@ -41,7 +42,7 @@ describe("import", () => {
     expect(await Promise.all(tables.map(count))).toEqual(before);
   });
   it("refuse un ISBN dont la clé est fausse", async () => {
-    await expect(rows("update volume set isbn13 = '9782344062815' where isbn13 = '9782344062814'")).rejects.toThrow();
+    await expect(rows("insert into volume_isbn values ('9782344062815', 1)")).rejects.toThrow();
   });
 });
 

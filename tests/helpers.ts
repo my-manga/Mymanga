@@ -8,7 +8,7 @@ export const BOB = "00000000-0000-0000-0000-00000000000b";
 export async function testDb() {
   const db = new PGlite();
   await db.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role;
     create schema auth; grant usage on schema auth to anon, authenticated;
     create table auth.users (id uuid primary key, email text);
     insert into auth.users values ('${ALICE}', 'alice@example.com'), ('${BOB}', 'bob@example.com');

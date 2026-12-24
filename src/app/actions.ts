@@ -51,6 +51,13 @@ export async function followEdition(form: FormData) {
   redirect(`/edition/${edition_id}`);
 }
 
+export async function unfollowEdition(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("follow").delete().eq("user_id", userId).eq("edition_id", idOf(form, "edition"));
+  if (error) throw error;
+  redirect("/collection");
+}
+
 export async function toggleVolume(form: FormData) {
   const { supabase, userId } = await requireUser();
   const volume_id = idOf(form, "volume");
@@ -61,6 +68,7 @@ export async function toggleVolume(form: FormData) {
     : await addMissing(supabase, userId, [volume_id]);
   if (error) throw error;
   revalidatePath(`/edition/${edition}`);
+  revalidatePath(`/tome/${volume_id}`);
 }
 
 export async function editRange(_: FormState, form: FormData): Promise<FormState> {

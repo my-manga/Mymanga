@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Shelf } from "@/components/shelf";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +23,7 @@ export default async function LoginPage() {
         <p className="mt-3 text-lg">Entre ton courriel. On t&apos;envoie un code, sans mot de passe à retenir.</p>
       </div>
       <LoginForm />
+      <Link className="underline" href="/confidentialite">Confidentialité</Link>
     </main>
   );
 }

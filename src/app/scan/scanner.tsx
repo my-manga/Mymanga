@@ -77,7 +77,7 @@ export function Scanner({ editions }: { editions: Edition[] }) {
             {!found.owned && <button className="button" disabled={pending} onClick={() => run(() => addScanned(isbn), () => setAdded(true))}>Ajouter à ma collection</button>}
             <button className={found.owned ? "button" : "button-quiet"} disabled={pending} onClick={again}>Scanner un autre tome</button>
           </div>
-          <Link className="inline-flex min-h-11 items-center underline" href={`/edition/${found.edition_id}`}>Voir tous mes tomes de cette série</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href={`/tome/${found.volume_id}`}>Voir la date et les prix</Link>
         </>
       ) : (
         <>
