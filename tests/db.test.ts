@@ -68,6 +68,13 @@ describe("droits d'accès", () => {
     await expect(rows(`insert into copy (user_id, volume_id) values ('${ALICE}', 1)`)).rejects.toThrow(/row-level security/);
     await t.as("postgres");
   });
+  it("suit la série dès qu'un tome y est ajouté", async () => {
+    await t.as("authenticated", BOB);
+    await rows(`insert into copy (user_id, volume_id) select '${BOB}', v.id from volume v join edition e on e.id = v.edition_id
+      join series s on s.id = e.series_id where s.title = 'One Piece' and v.number in (1, 2)`);
+    expect(await rows("select title, cardinality(owned) n from my_shelf")).toEqual([{ title: "One Piece", n: 2 }]);
+    await t.as("postgres");
+  });
   it("garde le catalogue en lecture seule et la collection fermée aux visiteurs", async () => {
     await t.as("authenticated", BOB);
     await expect(rows("delete from series")).rejects.toThrow(/permission denied/);

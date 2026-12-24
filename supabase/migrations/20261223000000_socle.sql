@@ -99,6 +99,16 @@ create table copy (                               -- une ligne par exemplaire : 
 );
 create index on copy (user_id, volume_id);
 
+-- Posséder un tome suffit à voir la série dans sa collection.
+create function follow_on_copy() returns trigger language plpgsql as $$
+begin
+  insert into follow (user_id, edition_id)
+  select new.user_id, v.edition_id from volume v where v.id = new.volume_id
+  on conflict do nothing;
+  return new;
+end $$;
+create trigger follow_on_copy after insert on copy for each row execute function follow_on_copy();
+
 create table reading (
   user_id    uuid not null references auth.users on delete cascade,
   volume_id  bigint not null references volume,
