@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { inRanges, parseRanges } from "@/lib/ranges";
 import { createClient, requireUser } from "@/lib/supabase/server";
 
-export type FormState = { error?: string; message?: string; email?: string };
+export type FormState = { error?: string; message?: string; email?: string; ranges?: string };
 
 const idOf = (form: FormData, name: string) => {
   const id = Number(form.get(name));
@@ -51,6 +51,13 @@ export async function followEdition(form: FormData) {
   redirect(`/edition/${edition_id}`);
 }
 
+export async function unfollowEdition(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("follow").delete().eq("user_id", userId).eq("edition_id", idOf(form, "edition"));
+  if (error) throw error;
+  redirect("/collection");
+}
+
 export async function toggleVolume(form: FormData) {
   const { supabase, userId } = await requireUser();
   const volume_id = idOf(form, "volume");
@@ -61,18 +68,20 @@ export async function toggleVolume(form: FormData) {
     : await addMissing(supabase, userId, [volume_id]);
   if (error) throw error;
   revalidatePath(`/edition/${edition}`);
+  revalidatePath(`/tome/${volume_id}`);
 }
 
 export async function editRange(_: FormState, form: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   const edition = idOf(form, "edition");
-  const parsed = parseRanges(String(form.get("ranges") ?? ""));
-  if (!parsed.ok) return { error: parsed.error };
+  const ranges = String(form.get("ranges") ?? "");
+  const parsed = parseRanges(ranges);
+  if (!parsed.ok) return { error: parsed.error, ranges };
 
   const { data: volumes, error } = await supabase.from("volume").select("id, number").eq("edition_id", edition);
   if (error) throw error;
   const ids = volumes.filter((v) => v.number !== null && inRanges(Number(v.number), parsed.ranges)).map((v) => v.id);
-  if (!ids.length) return { error: "Aucun de ces tomes n'est au catalogue pour cette édition." };
+  if (!ids.length) return { error: "Aucun de ces tomes n'est au catalogue pour cette édition.", ranges };
 
   const removing = form.get("intent") === "remove";
   const res = removing

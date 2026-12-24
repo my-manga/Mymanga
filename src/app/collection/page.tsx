@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { signOut } from "@/app/actions";
 import { Header } from "@/components/header";
 import { Shelf } from "@/components/shelf";
 import { formatRanges } from "@/lib/ranges";
@@ -55,7 +54,6 @@ export default async function CollectionPage() {
             </ul>
           </>
         )}
-        <form action={signOut} className="mt-14"><button className="min-h-11 cursor-pointer underline underline-offset-4">Se déconnecter</button></form>
       </main>
     </>
   );

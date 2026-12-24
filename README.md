@@ -30,6 +30,24 @@ npm run import -- --series import/series.csv --tomes import/tomes.csv --user ton
 - Colonnes des tomes : `Série`, `Éditeur`, `Tome`; facultatives : `Édition`, `Sortie France`, `Sortie Québec`, `Prix QC ($ CA)`, `ISBN`, `Lien d'achat`.
 - Date au mois près : écris `2024-12`, pas `2024-12-01`.
 
+## Compléter les ISBN
+```bash
+npm run isbn -- --dry-run
+npm run isbn
+```
+
+Cherche les ISBN manquants dans le catalogue de la Bibliothèque nationale de France (Licence Ouverte : garder la mention de la source sur `/confidentialite`). Seules les éditions « Simple » sont traitées. Dans le doute, l'outil laisse un trou et l'explique. Un ISBN saisi à la main n'est jamais remplacé.
+
+## Liens d'achat
+Les tomes manquants renvoient à leslibraires.ca par ISBN. Pour toucher la redevance : crée un compte client, coche la participation au [programme d'affiliation](https://www.leslibraires.ca/affiliation), puis mets ton identifiant dans `LESLIBRAIRES_AFFILIATE_ID`. La mention « Lien affilié » s'affiche alors toute seule.
+
+Amazon.ca est le deuxième choix, avec l'identifiant de suivi dans `AMAZON_ASSOCIATE_TAG`. Amazon [interdit ses liens affiliés dans les courriels](https://associates.amazon.ca/help/node/topic/GQ5CMSPVXBXSFDFV) : les alertes ne contiennent donc que leslibraires.ca et le lien vers la fiche.
+
+Leurs conditions d'utilisation interdisent l'accès automatisé et l'extraction de données : ne lis pas leurs prix ou leurs dates par script sans entente écrite.
+
+## Scanner
+La caméra exige HTTPS, sauf sur `localhost`. Un ISBN inconnu s'associe une fois à un tome, pour ce compte seulement. La table `isbn_miss` compte les codes inconnus : ce sont les premiers à ajouter au catalogue.
+
 ## Vérifier
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build
@@ -37,5 +55,16 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 Les tests appliquent les vraies migrations sur un Postgres en mémoire, y compris les droits d'accès.
 
-## En production
-Le modèle de courriel (`supabase/templates/code.html`) et les réglages de `supabase/config.jsonc` doivent être appliqués au projet Supabase. Sans ce modèle, les gens reçoivent un lien au lieu d'un code et ne peuvent pas se connecter.
+## Mettre en ligne
+1. **Supabase :** crée un projet dans la région Canada (Central), puis :
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref TON_PROJET
+   npx supabase db push
+   ```
+2. **Courriel de connexion :** dans Supabase, configure un SMTP (le service par défaut est limité et réservé aux essais). Colle `supabase/templates/code.html` dans les modèles « Confirm signup » et « Magic link », et règle le code à 6 chiffres. Sans ce modèle, les gens reçoivent un lien au lieu d'un code et ne peuvent pas se connecter.
+3. **Vercel :** importe le dépôt et ajoute les variables de `.env.example`, sauf `DATABASE_URL`. L'app roule à Montréal (`vercel.json`). Le forfait gratuit est réservé à un usage non commercial.
+4. **Catalogue :** mets la `DATABASE_URL` du projet (« Session pooler ») dans `.env.local` sur ton ordinateur, puis lance l'import et `npm run isbn`.
+5. **Alertes :** vérifie ton domaine chez Resend et remplis les variables d'alertes. Vercel appelle `/api/cron/alertes` chaque jour vers 8 h ou 9 h. Tant qu'il manque une variable, rien n'est envoyé.
+
+Avant d'inviter d'autres gens, fais valider la page `/confidentialite` et remplis `NEXT_PUBLIC_CONTACT_EMAIL`.

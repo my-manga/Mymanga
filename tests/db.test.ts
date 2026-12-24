@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { importCatalogue, readCsv, type Report } from "../scripts/import-lib";
+import { readCsv } from "@/lib/csv";
+import { importCatalogue, type Report } from "../scripts/import-lib";
 import { ALICE, BOB, testDb } from "./helpers";
 
 const SERIES = readCsv(`Série,Éditeur,Tomes parus en français,Tomes possédés (à entrer),Statut de la série
@@ -41,7 +42,7 @@ describe("import", () => {
     expect(await Promise.all(tables.map(count))).toEqual(before);
   });
   it("refuse un ISBN dont la clé est fausse", async () => {
-    await expect(rows("update volume set isbn13 = '9782344062815' where isbn13 = '9782344062814'")).rejects.toThrow();
+    await expect(rows("insert into volume_isbn values ('9782344062815', 1)")).rejects.toThrow();
   });
 });
 
@@ -83,5 +84,32 @@ describe("droits d'accès", () => {
     expect(await count("volume_qc")).toBeGreaterThan(0);
     for (const v of ["copy", "my_shelf", "my_missing"]) await expect(count(v)).rejects.toThrow(/permission denied/);
     await t.as("postgres");
+  });
+});
+
+describe("scan", () => {
+  const find = (isbn: string) => rows(`select title, number::float n, owned from find_isbn('${isbn}')`);
+  it("reconnaît un ISBN du catalogue et dit si le tome est possédé", async () => {
+    await t.as("authenticated", ALICE);
+    expect(await find("9782344062814")).toEqual([{ title: "One Piece", n: 110, owned: true }]);
+    await t.as("authenticated", BOB);
+    expect(await find("9782344062814")).toEqual([{ title: "One Piece", n: 110, owned: false }]);
+    await t.as("postgres");
+  });
+  it("garde les associations privées et compte les inconnus", async () => {
+    const isbn = "9782070368228";
+    await t.as("authenticated", ALICE);
+    expect(await find(isbn)).toEqual([]);
+    await rows(`select report_isbn_miss('${isbn}'), report_isbn_miss('${isbn}')`);
+    await expect(rows("select report_isbn_miss('9782070368229')")).rejects.toThrow();
+    await rows(`insert into isbn_link select '${ALICE}', '${isbn}', id from volume where number = 3 limit 1`);
+    expect(await find(isbn)).toHaveLength(1);
+    await t.as("authenticated", BOB);
+    expect(await find(isbn)).toEqual([]);
+    await t.as("anon");
+    await expect(find(isbn)).rejects.toThrow(/permission denied/);
+    await expect(rows(`select report_isbn_miss('${isbn}')`)).rejects.toThrow(/permission denied/);
+    await t.as("postgres");
+    expect(await rows("select isbn13, hits from isbn_miss")).toEqual([{ isbn13: isbn, hits: 2 }]);
   });
 });

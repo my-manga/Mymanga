@@ -1,20 +1,14 @@
-import { parse } from "csv-parse/sync";
+import type { Row } from "../src/lib/csv";
+import { toIsbn13 } from "../src/lib/isbn";
 import { inRanges, parseRanges } from "../src/lib/ranges";
 import { searchKey, slugify } from "../src/lib/text";
 
 /** Interface commune à pg et à PGlite. */
 export type Db = { query(sql: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }> };
-type Row = Record<string, string>;
 export type Report = { series: number; volumes: number; dates: number; offers: number; copies: number; warnings: string[] };
 
 const STATUS: Record<string, string> = { "en cours": "ongoing", terminee: "finished", "en pause": "paused", abandonnee: "cancelled" };
 const RETAILERS: Record<string, string> = { "www.leslibraires.ca": "leslibraires.ca", "www.archambault.ca": "Archambault", "www.renaud-bray.com": "Renaud-Bray" };
-
-export function readCsv(text: string, required: string[]): Row[] {
-  const rows: Row[] = parse(text, { columns: (h: string[]) => h.map((c) => c.trim()), bom: true, trim: true, skip_empty_lines: true });
-  for (const col of required) if (rows[0] && !(col in rows[0])) throw new Error(`Colonne « ${col} » absente du CSV.`);
-  return rows;
-}
 
 /** « Crunchyroll Éditions (ex-Kazé) » -> nom + ancien nom. */
 export function parsePublisher(raw: string) {
@@ -104,9 +98,13 @@ export async function importCatalogue(db: Db, input: { series: Row[]; volumes?: 
     if (!row["Série"] || !row["Éditeur"] || !/^\d+(\.\d)?$/.test(row["Tome"] ?? "")) { warn(`${label} : ligne incomplète, tome ignoré.`); continue; }
     const edition = await upsertEdition(row);
     const volume = await id(
-      `insert into volume (edition_id, number, isbn13) values ($1, $2, $3)
-       on conflict (edition_id, number) do update set isbn13 = coalesce(excluded.isbn13, volume.isbn13) returning id`,
-      [edition, row["Tome"], row["ISBN"]?.replace(/[-\s]/g, "") || null]);
+      `insert into volume (edition_id, number) values ($1, $2)
+       on conflict (edition_id, number) do update set number = excluded.number returning id`, [edition, row["Tome"]]);
+    if (row["ISBN"]) {
+      const isbn = toIsbn13(row["ISBN"]);
+      if (isbn) await db.query("insert into volume_isbn (isbn13, volume_id, source_id) values ($1, $2, $3) on conflict (isbn13) do update set volume_id = excluded.volume_id, source_id = excluded.source_id", [isbn, volume, source]);
+      else warn(`${label} : ISBN « ${row["ISBN"]} » invalide.`);
+    }
 
     for (const [col, territory] of [["Sortie France", "FR"], ["Sortie Québec", "QC"]] as const) {
       if (!row[col]) continue;

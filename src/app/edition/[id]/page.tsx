@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { followEdition, toggleVolume } from "@/app/actions";
+import { followEdition, toggleVolume, unfollowEdition } from "@/app/actions";
 import { Header } from "@/components/header";
 import { describeQcDate } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase/server";
@@ -49,7 +50,7 @@ export default async function EditionPage({ params }: { params: Promise<{ id: st
         {coming.length > 0 && (
           <section className="bg-next px-4 py-3">
             <h2 className="font-bold">À venir au Québec</h2>
-            <ul>{coming.map((v) => <li key={v.id}>{v.name} : {describeQcDate(v.qc!.qc_date, v.qc!.qc_date_status)}</li>)}</ul>
+            <ul>{coming.map((v) => <li key={v.id}><Link className="underline underline-offset-4" href={`/tome/${v.id}`}>{v.name}</Link> : {describeQcDate(v.qc!.qc_date, v.qc!.qc_date_status)}</li>)}</ul>
           </section>
         )}
         {list.length > 0 && <RangeForm edition={e.id} />}
@@ -71,6 +72,12 @@ export default async function EditionPage({ params }: { params: Promise<{ id: st
             ))}
           </ul>
         </section>
+        {e.follow.length > 0 && !list.some((v) => v.owned) && (
+          <form action={unfollowEdition}>
+            <input type="hidden" name="edition" value={e.id} />
+            <button className="button-quiet">Ne plus suivre cette série</button>
+          </form>
+        )}
       </main>
     </>
   );
