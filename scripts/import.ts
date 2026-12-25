@@ -1,7 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import pg from "pg";
 import { readCsv } from "../src/lib/csv";
+import { connect } from "./db";
 import { importCatalogue } from "./import-lib";
 
 const { values } = parseArgs({ options: {
@@ -11,11 +11,8 @@ if (!values.series) {
   console.error("Usage : npm run import -- --series import/series.csv [--tomes import/tomes.csv] [--user courriel] [--dry-run]");
   process.exit(1);
 }
-if (existsSync(".env.local")) process.loadEnvFile(".env.local");
-if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL absente de .env.local.");
 
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
-await db.connect();
+const db = await connect();
 try {
   await db.query("begin");
   const report = await importCatalogue(db, {
