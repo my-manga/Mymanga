@@ -31,14 +31,13 @@ npm run import -- --series import/series.csv --tomes import/tomes.csv --user ton
 - Date au mois près : écris `2024-12`, pas `2024-12-01`.
 
 ## Le catalogue de départ
-`catalogue/series.csv` contient 207 séries, dont l'éditeur et le nombre de tomes viennent du catalogue de la BnF :
+`catalogue/` contient 207 séries, avec l'éditeur, le nombre de tomes et les ISBN tirés du catalogue de la BnF :
 
 ```bash
-npm run import -- --series catalogue/series.csv
-npm run isbn                     # une dizaine de minutes pour tout le catalogue
+npm run import -- --series catalogue/series.csv --isbn catalogue/isbn.csv
 ```
 
-Pour en ajouter, écris les titres dans `catalogue/candidats.csv`, puis lance `npm run discover` (une dizaine de minutes aussi). Une série n'est acceptée que si la BnF connaît au moins 85 % de ses tomes chez un éditeur de mangas. Sinon, le rapport explique le refus.
+Pour en ajouter, écris les titres dans `catalogue/candidats.csv`, puis lance `npm run discover` (une dizaine de minutes). Une série n'est acceptée que si la BnF connaît au moins 85 % de ses tomes chez un éditeur de mangas. Sinon, le rapport explique le refus.
 
 La BnF a souvent quelques tomes de retard sur les séries en cours. Corrige alors le nombre dans `series.csv` : l'outil ne le baisse jamais.
 
@@ -77,29 +76,20 @@ npm run backup -- restore chemin/du/fichier.json.gz
 
 - La copie va dans le dossier `MyManga-sauvegardes` de ton compte sur l'ordinateur, ou dans `BACKUP_DIR`. Les copies de plus de 30 jours s'effacent, sauf les 3 plus récentes.
 - Elle contient les courriels des membres : garde ce dossier privé, sur un disque chiffré.
-- La restauration demande une base neuve avec les migrations appliquées (`npx supabase db push`), et refuse d'écraser des données. Tout le monde devra se reconnecter.
+- La restauration demande une base neuve avec les migrations appliquées (`npm run setup -- --tables`), et refuse d'écraser des données. Tout le monde devra se reconnecter.
 
-Chaque jour sur Windows, dans PowerShell, à partir du dossier du projet :
-
-```powershell
-$a = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c npm run backup" -WorkingDirectory (Get-Location).Path
-$t = New-ScheduledTaskTrigger -Daily -At 8pm
-$s = New-ScheduledTaskSettingsSet -StartWhenAvailable
-Register-ScheduledTask -TaskName "MyManga sauvegarde" -Action $a -Trigger $t -Settings $s
-```
-
-Si l'ordinateur est fermé à cette heure, la copie se fait au prochain démarrage.
+Sur Windows, `Installer MyManga.cmd` planifie la copie chaque soir à 20 h, ou dès que l'ordinateur se rallume. Le résultat de la dernière copie automatique est dans `sauvegarde.log`.
 
 ## Mettre en ligne
-1. **Supabase :** crée un projet dans la région Canada (Central), puis :
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref TON_PROJET
-   npx supabase db push
-   ```
-2. **Courriel de connexion :** dans Supabase, configure un SMTP (le service par défaut est limité et réservé aux essais). Colle `supabase/templates/code.html` dans les modèles « Confirm signup » et « Magic link », et règle le code à 6 chiffres. Sans ce modèle, les gens reçoivent un lien au lieu d'un code et ne peuvent pas se connecter.
-3. **Vercel :** importe le dépôt et ajoute les variables de `.env.example`, sauf `DATABASE_URL`. L'app roule à Montréal (`vercel.json`). Le forfait gratuit est réservé à un usage non commercial.
-4. **Catalogue :** mets la `DATABASE_URL` du projet (« Session pooler ») dans `.env.local` sur ton ordinateur, puis lance l'import et `npm run isbn`.
-5. **Alertes :** vérifie ton domaine chez Resend et remplis les variables d'alertes. Vercel appelle `/api/cron/alertes` chaque jour vers 8 h ou 9 h. Tant qu'il manque une variable, rien n'est envoyé.
+1. **Supabase :** crée un projet dans la région Canada (Central).
+2. **Sur ton PC Windows :** [télécharge le projet](https://github.com/my-manga/Mymanga/archive/refs/heads/main.zip), décompresse-le dans un dossier que tu gardes, puis double-clique sur `Installer MyManga.cmd`. Il demande l'adresse de la base (bouton « Connect », puis « Session pooler »). Il crée ensuite les tables, charge le catalogue et planifie la sauvegarde chaque soir. Ailleurs que sur Windows : `npm install && npm run setup`, sans la planification.
+3. **Vercel :** importe le dépôt avec deux variables, `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. L'app roule à Montréal (`vercel.json`). Le forfait gratuit est réservé à un usage non commercial.
+4. **Retour de connexion :** dans Supabase, « Authentication », puis « URL Configuration », mets l'adresse du site dans « Site URL » et `https://ton-site/auth/callback` dans « Redirect URLs ».
 
-Avant d'inviter d'autres gens, fais valider la page `/confidentialite` et remplis `NEXT_PUBLIC_CONTACT_EMAIL`.
+L'app fonctionne à partir d'ici, pour toi. Le courriel par défaut de Supabase contient un lien, limité à quelques envois par heure et aux membres de ton équipe Supabase.
+
+**Avant d'inviter d'autres gens :**
+- Configure un SMTP dans Supabase, colle `supabase/templates/code.html` dans les modèles « Confirm signup » et « Magic link », et règle le code à 6 chiffres. Sur iPhone, un code marche dans l'app installée; un lien ouvrirait Safari.
+- Remplis `NEXT_PUBLIC_CONTACT_EMAIL` et fais valider la page `/confidentialite`.
+
+**Alertes, plus tard :** vérifie ton domaine chez Resend et remplis les variables d'alertes de `.env.example`. Vercel appelle `/api/cron/alertes` chaque jour vers 8 h ou 9 h. Tant qu'il manque une variable, rien n'est envoyé.
