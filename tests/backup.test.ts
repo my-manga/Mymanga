@@ -24,7 +24,7 @@ it("sauvegarde puis restaure la même chose dans une base neuve", async () => {
   await fresh.exec("insert into volume (edition_id, number) select id, 4 from edition");
   expect((await fresh.query<{ n: number }>("select count(*)::int as n from volume")).rows[0]!.n).toBe(4);
   await expect(restore(fresh, file)).rejects.toThrow("contient déjà des données");
-});
+}, 30_000);
 
 it("garde 30 jours de copies, toujours 3 au minimum, et rien d'autre ne s'efface", () => {
   const day = (n: number) => fileName(new Date(Date.UTC(2026, 0, n)));

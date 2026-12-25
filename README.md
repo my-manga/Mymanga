@@ -30,6 +30,18 @@ npm run import -- --series import/series.csv --tomes import/tomes.csv --user ton
 - Colonnes des tomes : `Série`, `Éditeur`, `Tome`; facultatives : `Édition`, `Sortie France`, `Sortie Québec`, `Prix QC ($ CA)`, `ISBN`, `Lien d'achat`.
 - Date au mois près : écris `2024-12`, pas `2024-12-01`.
 
+## Le catalogue de départ
+`catalogue/series.csv` contient 207 séries, dont l'éditeur et le nombre de tomes viennent du catalogue de la BnF :
+
+```bash
+npm run import -- --series catalogue/series.csv
+npm run isbn                     # une dizaine de minutes pour tout le catalogue
+```
+
+Pour en ajouter, écris les titres dans `catalogue/candidats.csv`, puis lance `npm run discover` (une dizaine de minutes aussi). Une série n'est acceptée que si la BnF connaît au moins 85 % de ses tomes chez un éditeur de mangas. Sinon, le rapport explique le refus.
+
+La BnF a souvent quelques tomes de retard sur les séries en cours. Corrige alors le nombre dans `series.csv` : l'outil ne le baisse jamais.
+
 ## Compléter les ISBN
 ```bash
 npm run isbn -- --dry-run
