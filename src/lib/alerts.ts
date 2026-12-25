@@ -1,4 +1,5 @@
 import { affiliateId, buyUrl, DISCLOSURE } from "./buy";
+import { siteUrl } from "./site";
 
 export type AlertItem = { volume_id: number; title: string; number: number | null; label: string | null; edition_name: string; confirmed: boolean; isbn13: string | null };
 export type DueAlert = { user_id: string; email: string; token: string; items: AlertItem[] };
@@ -10,9 +11,10 @@ export const volumeName = (v: { title: string; number: number | null; label: str
 
 /** null si un réglage manque : la LCAP exige un expéditeur identifié et joignable. */
 export function alertConfig(env: Record<string, string | undefined>): AlertConfig | null {
-  const { RESEND_API_KEY: apiKey, ALERT_FROM: from, ALERT_ADDRESS: address, SITE_URL: siteUrl } = env;
-  if (!apiKey || !from || !address || !siteUrl) return null;
-  return { apiKey, from, address, siteUrl: siteUrl.replace(/\/$/, ""), apiUrl: env.RESEND_BASE_URL ?? "https://api.resend.com", affiliate: affiliateId(env) };
+  const { RESEND_API_KEY: apiKey, ALERT_FROM: from, ALERT_ADDRESS: address } = env;
+  const site = siteUrl(env);
+  if (!apiKey || !from || !address || !site) return null;
+  return { apiKey, from, address, siteUrl: site, apiUrl: env.RESEND_BASE_URL ?? "https://api.resend.com", affiliate: affiliateId(env) };
 }
 
 export function buildAlert(alert: DueAlert, cfg: AlertConfig) {

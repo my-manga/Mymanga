@@ -15,7 +15,8 @@ export function publisherName(bnf: string): string | null {
   return PUBLISHERS.find(([re]) => re.test(key))?.[1] ?? null;
 }
 
-export type Discovery = { ok: true; publisher: string; count: number; found: number; setIds: string[] } | { ok: false; reason: string };
+export type FoundIsbn = { isbn: string; number: number; year: number | null; price: number | null };
+export type Discovery = { ok: true; publisher: string; count: number; found: number; setIds: string[]; isbns: FoundIsbn[] } | { ok: false; reason: string };
 
 /** Part des tomes 1 à N que la BnF doit connaître pour qu'on croie au nombre N. */
 const COVERAGE = 0.85;
@@ -30,7 +31,7 @@ export function discover(title: string, records: BnfRecord[]): Discovery {
   const count = numbers.filter((n, i) => (i + 1) / n >= COVERAGE).at(-1) ?? 0;
   if (count < 2) return { ok: false, reason: "suite de tomes incomplète" };
 
-  const { isbns, note } = matchVolumes(title, Array.from({ length: count }, (_, i) => i + 1), usable);
+  const { isbns, details, note } = matchVolumes(title, Array.from({ length: count }, (_, i) => i + 1), usable);
   if (note) return { ok: false, reason: note };
   const found = new Set(isbns.values());
   // Le dernier tome doit appartenir à l'édition retenue, sinon le total vient d'une autre édition.
@@ -40,5 +41,6 @@ export function discover(title: string, records: BnfRecord[]): Discovery {
   const chosen = usable.filter((r) => r.isbns.some((i) => isbns.has(i)));
   const names = chosen.map((r) => publisherName(r.publisher)!);
   const publisher = names.toSorted((a, b) => names.filter((n) => n === b).length - names.filter((n) => n === a).length)[0]!;
-  return { ok: true, publisher, count: last, found: found.size, setIds: [...new Set(chosen.flatMap((r) => r.setId ?? []))] };
+  return { ok: true, publisher, count: last, found: found.size, setIds: [...new Set(chosen.flatMap((r) => r.setId ?? []))],
+    isbns: [...isbns].map(([isbn, number]) => ({ isbn, number, ...details.get(isbn)! })).sort((a, b) => a.number - b.number || a.isbn.localeCompare(b.isbn)) };
 }

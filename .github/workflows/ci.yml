@@ -16,3 +16,31 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
+
+  # L'installateur et la sauvegarde planifiée roulent sur le PC Windows de l'utilisateur.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: { PGUSER: postgres, PGPASSWORD: root }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Démarrer Postgres
+        run: |
+          Get-Service postgresql* | Set-Service -StartupType Manual -PassThru | Start-Service
+          & "$env:PGBIN\psql" -v ON_ERROR_STOP=1 -f tests/auth.sql
+      - name: Installer deux fois
+        shell: cmd
+        run: |
+          echo DATABASE_URL=postgresql://postgres:root@127.0.0.1:5432/postgres>.env.local
+          call "Installer MyManga.cmd" <nul || exit /b 1
+          call "Installer MyManga.cmd" <nul || exit /b 1
+      - name: Lancer la tâche planifiée
+        run: |
+          $dir = "$HOME\MyManga-sauvegardes"
+          $before = (Get-ChildItem $dir).Count
+          Start-ScheduledTask "MyManga sauvegarde"
+          for ($i = 0; $i -lt 60 -and (Get-ChildItem $dir -Filter *.gz).Count -le $before; $i++) { Start-Sleep 1 }
+          Get-Content sauvegarde.log
+          if ((Get-ChildItem $dir -Filter *.gz).Count -le $before) { throw "Aucune nouvelle sauvegarde" }
