@@ -13,6 +13,7 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "isbn": "tsx scripts/isbn.ts",
+    "discover": "tsx scripts/discover.ts",
     "backup": "tsx scripts/backup.ts"
   },
   "dependencies": {

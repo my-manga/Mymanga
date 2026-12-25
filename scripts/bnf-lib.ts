@@ -23,11 +23,11 @@ export function volumeNumber(raw: string | undefined): number | null {
 export function parseRecords(xml: string): { total: number; records: BnfRecord[] } {
   const res = parser.parse(xml).searchRetrieveResponse;
   if (!res || res.diagnostics) throw new Error("Réponse BnF inattendue.");
-  const raw = (res.records?.record ?? []) as { recordData: { record: { datafield?: Field[] }[] } }[];
+  const raw = (res.records?.record ?? []) as { recordData?: { record?: { datafield?: Field[] }[] } }[];
   return {
     total: Number(res.numberOfRecords),
     records: raw.map((r) => {
-      const fields = r.recordData.record[0]!.datafield ?? [];
+      const fields = r.recordData?.record?.[0]?.datafield ?? []; // certaines notices arrivent vides
       // Les caractères U+0088/U+0089 encadrent les articles non classés (« L' »).
       const get = (tag: string, code: string) => fields.filter((f) => f["@_tag"] === tag)
         .flatMap((f) => (f.subfield ?? []).filter((s) => s["@_code"] === code).map((s) => (s["#text"] ?? "").replace(/[\u0088\u0089\u0098\u009c]/g, "").trim()));

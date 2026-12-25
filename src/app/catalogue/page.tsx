@@ -7,19 +7,21 @@ import { requireUser } from "@/lib/supabase/server";
 import { searchKey } from "@/lib/text";
 
 export const metadata: Metadata = { title: "Catalogue" };
-const LIMIT = 50;
+const PAGE = 50;
+const MAX = 1000;
 
 type Row = { id: number; name: string; publisher: { name: string }; series: { title: string }; volume: { count: number }[]; follow: { edition_id: number }[] };
 
-export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; n?: string | string[] }> }) {
   const { supabase } = await requireUser();
-  const { q } = await searchParams;
+  const { q, n } = await searchParams;
   const query = typeof q === "string" ? q : "";
+  const limit = Math.min(Math.max(Math.trunc(Number(n)) || PAGE, PAGE), MAX);
   // searchKey ne garde que lettres, chiffres et espaces : aucun joker ILIKE ne passe.
   // Chaque mot doit être présent, pas forcément à la suite : « kaiju 8 » trouve « Kaiju n° 8 ».
   let search = supabase.from("edition")
     .select("id, name, publisher(name), series!inner(title, search_key), volume(count), follow(edition_id)")
-    .order("series(title)").order("id").limit(LIMIT + 1);
+    .order("series(title)").order("id").limit(limit + 1);
   for (const word of searchKey(query).split(" ").filter(Boolean).slice(0, 8)) {
     search = search.ilike("series.search_key", `%${word}%`);
   }
@@ -39,7 +41,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
         </Form>
         {rows.length === 0 && <p className="mt-6">{query ? `Aucune série ne correspond à « ${query} ». Essaie un seul mot du titre.` : "Le catalogue est vide. Lance l'import pour le remplir."}</p>}
         <ul className="mt-6 divide-y-2 divide-ink/15">
-          {rows.slice(0, LIMIT).map((e) => (
+          {rows.slice(0, limit).map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-4 py-3">
               <div>
                 <h2 className="text-lg font-bold">{e.series.title}</h2>
@@ -54,7 +56,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
             </li>
           ))}
         </ul>
-        {rows.length > LIMIT && <p className="mt-4">Seules les {LIMIT} premières séries sont affichées. Précise ta recherche.</p>}
+        {rows.length > limit && limit < MAX && (
+          <Link className="button-quiet mt-4" scroll={false} href={{ pathname: "/catalogue", query: { ...(query && { q: query }), n: limit + PAGE } }}>Voir plus de séries</Link>
+        )}
       </main>
     </>
   );
