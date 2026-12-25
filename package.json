@@ -12,7 +12,8 @@
     "import": "tsx scripts/import.ts",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
-    "isbn": "tsx scripts/isbn.ts"
+    "isbn": "tsx scripts/isbn.ts",
+    "backup": "tsx scripts/backup.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

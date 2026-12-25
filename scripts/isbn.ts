@@ -1,14 +1,10 @@
-import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
-import pg from "pg";
+import { connect } from "./db";
 import { fetchRecords, matchVolumes } from "./bnf-lib";
 
 /** Complète les ISBN des éditions « Simple » à partir du catalogue de la BnF (Licence Ouverte). */
 const { values } = parseArgs({ options: { "dry-run": { type: "boolean" }, all: { type: "boolean" } } });
-if (existsSync(".env.local")) process.loadEnvFile(".env.local");
-if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL absente de .env.local.");
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
-await db.connect();
+const db = await connect();
 
 try {
   const { rows: editions } = await db.query<{ id: string; title: string; numbers: string[]; known: string }>(

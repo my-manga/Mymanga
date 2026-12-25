@@ -55,6 +55,29 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 Les tests appliquent les vraies migrations sur un Postgres en mémoire, y compris les droits d'accès.
 
+## Sauvegarder
+Le forfait gratuit de Supabase n'inclut pas de sauvegarde. Avec la `DATABASE_URL` du projet dans `.env.local` :
+
+```bash
+npm run backup
+npm run backup -- restore chemin/du/fichier.json.gz
+```
+
+- La copie va dans le dossier `MyManga-sauvegardes` de ton compte sur l'ordinateur, ou dans `BACKUP_DIR`. Les copies de plus de 30 jours s'effacent, sauf les 3 plus récentes.
+- Elle contient les courriels des membres : garde ce dossier privé, sur un disque chiffré.
+- La restauration demande une base neuve avec les migrations appliquées (`npx supabase db push`), et refuse d'écraser des données. Tout le monde devra se reconnecter.
+
+Chaque jour sur Windows, dans PowerShell, à partir du dossier du projet :
+
+```powershell
+$a = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c npm run backup" -WorkingDirectory (Get-Location).Path
+$t = New-ScheduledTaskTrigger -Daily -At 8pm
+$s = New-ScheduledTaskSettingsSet -StartWhenAvailable
+Register-ScheduledTask -TaskName "MyManga sauvegarde" -Action $a -Trigger $t -Settings $s
+```
+
+Si l'ordinateur est fermé à cette heure, la copie se fait au prochain démarrage.
+
 ## Mettre en ligne
 1. **Supabase :** crée un projet dans la région Canada (Central), puis :
    ```bash
