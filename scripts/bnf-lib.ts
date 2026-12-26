@@ -30,13 +30,15 @@ export function parseRecords(xml: string): { total: number; records: BnfRecord[]
       const fields = r.recordData?.record?.[0]?.datafield ?? []; // certaines notices arrivent vides
       // Les caractères U+0088/U+0089 encadrent les articles non classés (« L' »).
       const get = (tag: string, code: string) => fields.filter((f) => f["@_tag"] === tag)
-        .flatMap((f) => (f.subfield ?? []).filter((s) => s["@_code"] === code).map((s) => (s["#text"] ?? "").replace(/[\u0088\u0089\u0098\u009c]/g, "").trim()));
+        .flatMap((f) => (f.subfield ?? []).filter((s) => s["@_code"] === code).map((s) => (s["#text"] ?? "").replace(/[\u0088\u0089\u0098\u009c]|&#(?:136|137|152|156);/g, "").trim()));
       const has461 = get("461", "t").length > 0;
+      // Sans ensemble, un tome récent est numéroté dans son titre (200), et 225 ne donne que la collection (« Shônen »).
+      const own = get("200", "h").length > 0;
       const price = /(\d+)[.,]?(\d{0,2})\s*(?:EUR|€)/.exec(get("010", "d")[0] ?? "");
       return {
         setId: get("461", "0")[0] ?? null,
-        setTitle: (has461 ? get("461", "t")[0] : get("225", "a")[0] ?? get("200", "a")[0]) ?? "",
-        number: volumeNumber(has461 ? get("461", "v")[0] : get("225", "v")[0] ?? get("200", "h")[0]),
+        setTitle: (has461 ? get("461", "t")[0] : own ? get("200", "a")[0] : get("225", "a")[0] ?? get("200", "a")[0]) ?? "",
+        number: volumeNumber(has461 ? get("461", "v")[0] : own ? get("200", "h")[0] : get("225", "v")[0]),
         isbns: [...new Set([...get("010", "a"), ...get("073", "a")].map(toIsbn13).filter((i) => i !== null))],
         publisher: searchKey(get("210", "c")[0] ?? get("214", "c")[0] ?? ""),
         price: price ? Number(`${price[1]}.${price[2] || 0}`) : null,
@@ -46,6 +48,20 @@ export function parseRecords(xml: string): { total: number; records: BnfRecord[]
       };
     }),
   };
+}
+
+/** « pika ed », « pika edition » et « pika editions » sont la même maison. */
+export const house = (publisher: string) => publisher.replace(/\b(editions?|editeurs?|eds?)\b/g, " ").replace(/\s+/g, " ").trim();
+
+/** Une série récente n'a souvent aucun ensemble à la BnF : ses notices isolées en forment un si elles couvrent plus de tomes. */
+export function groupLoose(title: string, records: BnfRecord[]): BnfRecord[] {
+  const mine = records.filter((r) => r.french && r.number !== null && r.isbns.length > 0 && searchKey(r.setTitle) === searchKey(title));
+  const size = (rs: BnfRecord[]) => new Set(rs.map((r) => r.number)).size;
+  const biggest = Math.max(0, ...[...Map.groupBy(mine.filter((r) => r.setId), (r) => r.setId)].map(([, rs]) => size(rs)));
+  const loose = [...Map.groupBy(mine.filter((r) => !r.setId && r.height), (r) => `${searchKey(title)}|${house(r.publisher)}|${r.height}`)]
+    .filter(([, rs]) => size(rs) >= 2 && size(rs) > biggest);
+  const id = new Map(loose.flatMap(([key, rs]) => rs.map((r) => [r, key] as const)));
+  return records.map((r) => (id.has(r) ? { ...r, setId: id.get(r)! } : r));
 }
 
 const median = (xs: number[]) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)];
@@ -58,7 +74,7 @@ export function matchVolumes(title: string, numbers: number[], records: BnfRecor
   const wanted = new Set(numbers);
   const none = (note: string): Match => ({ isbns: new Map(), details: new Map(), note });
   const titles = new Set([searchKey(title), searchKey(title.split(" - ")[0]!)]);
-  const usable = records.filter((r) => r.french && r.isbns.length > 0 && titles.has(searchKey(r.setTitle)));
+  const usable = groupLoose(title, records).filter((r) => r.french && r.isbns.length > 0 && titles.has(searchKey(r.setTitle)));
 
   const sets = new Map<string, BnfRecord[]>();
   for (const r of usable) if (r.setId) sets.set(r.setId, [...(sets.get(r.setId) ?? []), r]);
@@ -80,14 +96,14 @@ export function matchVolumes(title: string, numbers: number[], records: BnfRecor
   best.rs.filter((r) => r.number !== null && wanted.has(r.number)).forEach(put);
 
   const covered = new Set(isbns.values());
-  const publishers = new Set(best.rs.map((r) => r.publisher));
+  const publishers = new Set(best.rs.map((r) => house(r.publisher)));
   const heights = new Set(best.rs.map((r) => r.height));
   const price = median(best.rs.map((r) => r.price).filter((p) => p !== null));
   const extra = new Map<number, BnfRecord[]>();
   for (const r of usable) {
     if (r.setId || r.number === null || !wanted.has(r.number) || covered.has(r.number)) continue;
     const samePrice = price !== undefined && r.price !== null && Math.abs(r.price - price) <= price * 0.35;
-    if (publishers.has(r.publisher) && (r.height ? heights.has(r.height) && (r.price === null || samePrice) : samePrice)) extra.set(r.number, [...(extra.get(r.number) ?? []), r]);
+    if (publishers.has(house(r.publisher)) && (r.height ? heights.has(r.height) && (r.price === null || samePrice) : samePrice)) extra.set(r.number, [...(extra.get(r.number) ?? []), r]);
   }
   for (const rs of extra.values()) if (new Set(rs.flatMap((r) => r.isbns)).size === 1) put(rs[0]!);
   conflicts.forEach((i) => isbns.delete(i));

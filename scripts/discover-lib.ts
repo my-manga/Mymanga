@@ -1,4 +1,4 @@
-import { matchVolumes, type BnfRecord } from "./bnf-lib";
+import { groupLoose, house, matchVolumes, type BnfRecord } from "./bnf-lib";
 import { searchKey } from "../src/lib/text";
 
 /** Noms de la BnF -> nom affiché. Un éditeur absent d'ici (poche, club, roman) est ignoré. */
@@ -11,7 +11,7 @@ const PUBLISHERS: [RegExp, string][] = [
 ];
 
 export function publisherName(bnf: string): string | null {
-  const key = bnf.replace(/\b(editions?|editeurs?|eds?)\b/g, " ").replace(/\s+/g, " ").trim();
+  const key = house(bnf);
   return PUBLISHERS.find(([re]) => re.test(key))?.[1] ?? null;
 }
 
@@ -25,7 +25,7 @@ const COVERAGE = 0.85;
 
 /** Trouve l'éditeur et le nombre de tomes d'une série à partir des notices de la BnF. Dans le doute, la série est refusée. */
 export function discover(title: string, records: BnfRecord[]): Discovery {
-  const usable = records.filter((r) => r.french && r.number !== null && r.isbns.length > 0 && searchKey(r.setTitle) === searchKey(title) && publisherName(r.publisher));
+  const usable = groupLoose(title, records).filter((r) => r.french && r.number !== null && r.isbns.length > 0 && searchKey(r.setTitle) === searchKey(title) && publisherName(r.publisher));
   if (!usable.some((r) => r.setId)) return { ok: false, reason: "aucune série numérotée chez un éditeur de mangas" };
 
   const numbers = [...new Set(usable.map((r) => r.number!))].filter((n) => n > 0).sort((a, b) => a - b);
@@ -55,6 +55,7 @@ const mode = <T>(xs: T[]) => xs.toSorted((a, b) => xs.filter((x) => x === b).len
  * À partir de 28 cm, c'est une BD européenne du même titre.
  */
 export function discoverEditions(title: string, records: BnfRecord[]): Edition[] {
+  records = groupLoose(title, records);
   const main = discover(title, records);
   const editions: (Edition & { height: number })[] = [];
   const sets = Map.groupBy(records.filter((r) => r.setId && r.french && r.number && r.isbns.length > 0 && publisherName(r.publisher) && searchKey(r.setTitle) === searchKey(title)), (r) => r.setId!);
@@ -81,5 +82,6 @@ export function discoverEditions(title: string, records: BnfRecord[]): Edition[]
     if (editions.some((k) => k.publisher === e.publisher && k.name === name) || e.isbns.some((i) => taken.has(i.isbn))) continue;
     editions.push({ ...e, name });
   }
-  return editions.map(({ height: _, ...e }) => e);
+  // Une seule édition fiable : pas besoin de la distinguer.
+  return editions.map(({ height: _, ...e }) => (editions.length === 1 ? { ...e, name: "Simple" } : e));
 }

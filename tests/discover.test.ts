@@ -35,6 +35,17 @@ describe("découverte d'une série à la BnF", () => {
     expect(["pika ed", "dargaud benelux kana", "ed ki oon", "kaze manga", "generation comics panini france", "efsa"].map(publisherName))
       .toEqual(["Pika", "Kana", "Ki-oon", "Crunchyroll Éditions (ex-Kazé)", "Panini Manga", null]);
   });
+  it("complète ou forme une série avec des notices isolées", () => {
+    const loose = (from: number, to: number) => set("x", from, to).map((r) => ({ ...r, setId: null, publisher: "glenat editions" }));
+    expect(discover("Bleach", [...set("A", 1, 15), ...loose(16, 22)])).toMatchObject({ ok: true, count: 22, found: 22 });
+    expect(discover("Bleach", [...set("A", 1, 1), ...loose(1, 25)])).toMatchObject({ ok: true, count: 25, found: 25 });
+  });
+  it("lit le titre d'un tome récent, pas celui de sa collection", () => {
+    const field = (tag: string, subs: Record<string, string>) => `<datafield tag="${tag}">${Object.entries(subs).map(([c, v]) => `<subfield code="${c}">${v}</subfield>`).join("")}</datafield>`;
+    const xml = (fields: string) => `<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData><record>${fields}</record></recordData></record></records></searchRetrieveResponse>`;
+    expect(parseRecords(xml(field("200", { a: "&#136;L'&#137;atelier", h: "14" }) + field("225", { a: "Seinen" }))).records[0]).toMatchObject({ setTitle: "L'atelier", number: 14 });
+    expect(parseRecords(xml(field("200", { a: "Le choc" }) + field("225", { a: "Naruto", v: "12" }))).records[0]).toMatchObject({ setTitle: "Naruto", number: 12 });
+  });
   it("survit à une notice vide", () => {
     const { records } = parseRecords("<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData/></record></records></searchRetrieveResponse>");
     expect(records).toMatchObject([{ isbns: [], number: null }]);

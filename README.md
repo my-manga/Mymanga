@@ -31,13 +31,15 @@ npm run import -- --series import/series.csv --tomes import/tomes.csv --user ton
 - Date au mois près : écris `2024-12`, pas `2024-12-01`.
 
 ## Le catalogue de départ
-`catalogue/` contient 207 séries, avec l'éditeur, le nombre de tomes et les ISBN tirés du catalogue de la BnF :
+`catalogue/` contient plus de 400 séries, avec l'éditeur, le nombre de tomes et les ISBN tirés du catalogue de la BnF :
 
 ```bash
 npm run import -- --series catalogue/series.csv --isbn catalogue/isbn.csv
 ```
 
-Pour en ajouter, écris les titres dans `catalogue/candidats.csv`, puis lance `npm run discover` (une dizaine de minutes). Une série n'est acceptée que si la BnF connaît au moins 85 % de ses tomes chez un éditeur de mangas. Sinon, le rapport explique le refus.
+Pour en ajouter ou trouver les nouveaux tomes, écris les titres dans `catalogue/candidats.csv`, puis lance `npm run discover` (une quinzaine de minutes). Si la BnF range la série sous un autre nom, mets-le dans « Titre BnF ». Une série n'est acceptée que si la BnF connaît au moins 85 % de ses tomes chez un éditeur de mangas. Sinon, le rapport explique le refus.
+
+L'édition courante s'appelle « Simple » (colonne vide). Les autres portent leur année et leur format, comme « de 2017, 22 cm ». Relis toujours les ajouts avant de les publier : la BnF range parfois un roman ou une BD sous le même titre. Les cas déjà vus sont dans `scripts/discover.ts`.
 
 La BnF a souvent quelques tomes de retard sur les séries en cours. Corrige alors le nombre dans `series.csv` : l'outil ne le baisse jamais.
 
@@ -78,7 +80,7 @@ npm run backup -- restore chemin/du/fichier.json.gz
 - Elle contient les courriels des membres : garde ce dossier privé, sur un disque chiffré.
 - La restauration demande une base neuve avec les migrations appliquées (`npm run setup -- --tables`), et refuse d'écraser des données. Tout le monde devra se reconnecter.
 
-Sur Windows, `Installer MyManga.cmd` planifie la copie chaque soir à 20 h, ou dès que l'ordinateur se rallume. Le résultat de la dernière copie automatique est dans `sauvegarde.log`.
+Sur Windows, `Installer MyManga.cmd` planifie la copie chaque soir à 20 h, ou dès que l'ordinateur se rallume. La même tâche ajoute ensuite les nouveaux tomes de `catalogue/` publiés dans `main` (`npm run catalogue`). Le résultat est dans `sauvegarde.log`.
 
 ## Mettre en ligne
 1. **Supabase :** crée un projet dans la région Canada (Central).

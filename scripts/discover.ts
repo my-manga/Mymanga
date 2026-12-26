@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { readCsv, writeCsv } from "../src/lib/csv";
 import { slugify } from "../src/lib/text";
 import { fetchRecords } from "./bnf-lib";
-import { discover, discoverEditions, type Edition } from "./discover-lib";
+import { discover, discoverEditions, publisherName, type Edition } from "./discover-lib";
 
 /** Vérifie les titres de catalogue/candidats.csv à la BnF et écrit series.csv et isbn.csv, prêts pour `npm run import`. */
 const OUT = "catalogue/series.csv";
@@ -13,24 +13,30 @@ const ISBN_COLUMNS = ["Série", "Éditeur", "Édition", "Tome", "ISBN", "Année"
 const WRONG = new Set([
   "astro-boy|Panini Manga|de 2005, 18 cm", "black-butler|Kana|de 2022, 27 cm", "black-cat|Panini Manga|de 2020, 27 cm",
   "chobits|Pika|de 2011, 21 cm", "death-note|Kana|de 2010, 22 cm", "fairy-tail|Nobi nobi !|de 2019, 18 cm", "goblin-slayer|Kurokawa|de 2018, 21 cm",
+  "full-metal-panic|Panini Manga|de 2008, 18 cm", "neon-genesis-evangelion|Glénat|de 2007, 18 cm", "neon-genesis-evangelion|Delcourt/Tonkam|de 2011, 18 cm",
   "hokuto-no-ken|Crunchyroll Éditions (ex-Kazé)|de 2024, 19 cm", "naruto|Kana|de 2012, 26 cm", "saint-seiya|Kana|de 2024, 18 cm",
+  "saint-seiya|Kurokawa|de 2008, 18 cm", // c'est « The Lost Canvas », proposé sous son vrai titre
 ]);
 
 const load = (file: string) => (existsSync(file) ? readCsv(readFileSync(file, "utf8"), ["Série", "Éditeur"]) : []);
 const keyOf = (r: { [k: string]: string | undefined }) => [slugify(r["Série"]!), r["Éditeur"], r["Édition"] || "Simple"].join("|");
-const titles = readCsv(readFileSync("catalogue/candidats.csv", "utf8"), ["Série"]).map((r) => r["Série"]!).filter(Boolean);
+/** « Titre BnF » et « Éditeur » précisent la recherche quand la BnF range la série sous un autre nom. */
+const candidates = readCsv(readFileSync("catalogue/candidats.csv", "utf8"), ["Série"]).filter((r) => r["Série"])
+  .map((r) => ({ title: r["Série"]!, bnf: r["Titre BnF"] || r["Série"]!, publisher: r["Éditeur"] }));
+const titles = candidates.map((c) => c.title);
 const rows = new Map(load(OUT).map((r) => [keyOf(r), r]));
 const isbns = Map.groupBy(load(ISBN_OUT), keyOf);
 const editionOf = new Map([...isbns].flatMap(([, rs]) => rs.map((r) => [r["ISBN"]!, r["Édition"] || "Simple"] as const)));
 
 const results: { title: string; editions: Edition[]; reason?: string }[] = [];
-const queue = [...titles];
+const queue = [...candidates];
 await Promise.all(Array.from({ length: 4 }, async () => {
-  for (let title = queue.shift(); title; title = queue.shift()) {
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const { title, bnf, publisher } = next;
     try {
-      const records = await fetchRecords(title);
-      const editions = discoverEditions(title, records);
-      const main = discover(title, records);
+      const records = (await fetchRecords(bnf)).filter((r) => !publisher || publisherName(r.publisher) === publisher);
+      const editions = discoverEditions(bnf, records);
+      const main = discover(bnf, records);
       results.push({ title, editions, reason: main.ok ? undefined : main.reason });
     } catch (e) {
       results.push({ title, editions: [], reason: (e as Error).message });
