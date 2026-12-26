@@ -8,10 +8,10 @@ export type Entry = { title: string; slug: string; edition: string; publisher: s
 
 export function collectionToCsv(shelves: Shelf[]): string {
   return writeCsv([
-    ["Série", "Éditeur", "Édition", OWNED, "Tomes manquants"],
+    ["Série", "Éditeur", "Édition", OWNED, "Tomes manquants", "Tomes lus"],
     ...shelves.map((s) => {
       const skip = new Set([...s.owned, ...s.upcoming]);
-      return [s.title, s.publisher, s.edition_name, formatRanges(s.owned, s.numbers), formatRanges(s.numbers.filter((n) => !skip.has(n)), s.numbers)];
+      return [s.title, s.publisher, s.edition_name, formatRanges(s.owned, s.numbers), formatRanges(s.numbers.filter((n) => !skip.has(n)), s.numbers), formatRanges(s.read, s.numbers)];
     }),
   ]);
 }
@@ -39,9 +39,11 @@ export function matchEditions(entries: Entry[], catalogue: CatalogueEdition[]) {
   const problems: string[] = [];
   for (const e of entries) {
     let found = catalogue.filter((c) => c.series.slug === e.slug && slugify(c.name) === slugify(e.edition));
+    // Série au catalogue sans édition courante, comme GTO : on prend la seule édition offerte, sinon on les nomme.
+    if (!found.length && e.edition === "Simple") found = catalogue.filter((c) => c.series.slug === e.slug);
     if (found.length > 1 && e.publisher) found = found.filter((c) => slugify(c.publisher.name) === slugify(e.publisher));
     if (found.length === 1) items.push(...e.ranges.map((r) => ({ edition: found[0]!.id, ...r })));
-    else problems.push(`${e.title} : ${found.length ? "plusieurs éditions possibles" : `édition ${e.edition} absente du catalogue`}.`);
+    else problems.push(`${e.title} : ${found.length ? `plusieurs éditions possibles, précise la colonne « Édition » : ${found.map((c) => (c.name === "Simple" ? `Simple (${c.publisher.name})` : c.name)).join(" ou ")}` : `édition ${e.edition} absente du catalogue`}.`);
   }
   return { items, problems };
 }

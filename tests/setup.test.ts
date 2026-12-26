@@ -1,10 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
+import { loadCatalogue } from "../scripts/catalogue-lib";
 import { importCatalogue } from "../scripts/import-lib";
 import { checkDatabaseUrl, migrate, setEnv } from "../scripts/migrate-lib";
 import { readCsv } from "../src/lib/csv";
 import { siteUrl } from "../src/lib/site";
+import { testDb } from "./helpers";
 
 it("prépare une base neuve avec le vrai catalogue, et se relance sans rien doubler", async () => {
   const db = new PGlite();
@@ -21,6 +23,15 @@ it("prépare une base neuve avec le vrai catalogue, et se relance sans rien doub
   expect(first.isbns).toBe(csv("isbn").length);
   expect(await importCatalogue(db, { series: csv("series"), isbns: csv("isbn") })).toMatchObject({ volumes: 0, isbns: 0, warnings: [] });
 }, 60_000);
+
+it("ne charge pas un catalogue à moitié", async () => {
+  const { db } = await testDb();
+  const series = "Série,Éditeur,Tomes parus en français\nBleach,Glénat,3\n";
+  await expect(loadCatalogue(db, async (f) => (f === "series.csv" ? series : "erreur\nx"))).rejects.toThrow(/absente/);
+  await expect(loadCatalogue(db, async (f) => (f === "series.csv" ? series.replace("3", "3\nA,,") : "Série,Éditeur,Tome,ISBN,Année\nBleach,Glénat,1,9782811693558,99999999999\n"))).rejects.toThrow();
+  expect((await db.query("select count(*)::int as n from volume")).rows).toEqual([{ n: 0 }]);
+  expect(await loadCatalogue(db, async (f) => (f === "series.csv" ? series : "Série,Éditeur,Tome,ISBN\nBleach,Glénat,1,9782811693558\n"))).toContain("3 nouveaux tomes et 1 nouveaux ISBN");
+});
 
 it("défait une migration qui échoue", async () => {
   const db = new PGlite();

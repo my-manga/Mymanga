@@ -42,5 +42,7 @@ jobs:
           $before = (Get-ChildItem $dir).Count
           Start-ScheduledTask "MyManga sauvegarde"
           for ($i = 0; $i -lt 60 -and (Get-ChildItem $dir -Filter *.gz).Count -le $before; $i++) { Start-Sleep 1 }
+          for ($i = 0; $i -lt 60 -and -not (Select-String -Quiet "nouveaux ISBN" sauvegarde.log); $i++) { Start-Sleep 1 }
           Get-Content sauvegarde.log
+          if (-not (Select-String -Quiet "nouveaux ISBN" sauvegarde.log)) { throw "Catalogue pas mis à jour" }
           if ((Get-ChildItem $dir -Filter *.gz).Count -le $before) { throw "Aucune nouvelle sauvegarde" }

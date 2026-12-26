@@ -25,6 +25,7 @@ body { background: var(--color-paper); color: var(--color-ink); font-family: var
   /* Un tome = une tranche. Un trou dans la rangée = un tome manquant. */
   .spine { border: 1px solid transparent; }
   .spine-owned { background: var(--color-ink); color: var(--color-sheet); }
+  .spine-read { background: var(--color-obi); color: var(--color-sheet); }
   .spine-missing { border: 1px dashed var(--color-soft); color: var(--color-ink); }
   .spine-next { background: var(--color-next); color: var(--color-ink); }
 }
