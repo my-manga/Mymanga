@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { followEdition } from "@/app/actions";
+import { followEdition, requestSeries } from "@/app/actions";
 import { Header } from "@/components/header";
 import { requireUser } from "@/lib/supabase/server";
 import { searchKey } from "@/lib/text";
@@ -12,9 +12,9 @@ const MAX = 1000;
 
 type Row = { id: number; name: string; publisher: { name: string }; series: { title: string }; volume: { count: number }[]; follow: { edition_id: number }[] };
 
-export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; n?: string | string[] }> }) {
+export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; n?: string | string[]; demande?: string | string[] }> }) {
   const { supabase } = await requireUser();
-  const { q, n } = await searchParams;
+  const { q, n, demande } = await searchParams;
   const query = typeof q === "string" ? q : "";
   const limit = Math.min(Math.max(Math.trunc(Number(n)) || PAGE, PAGE), MAX);
   // searchKey ne garde que lettres, chiffres et espaces : aucun joker ILIKE ne passe.
@@ -40,6 +40,12 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           <button className="button">Chercher</button>
         </Form>
         {rows.length === 0 && <p className="mt-6">{query ? `Aucune série ne correspond à « ${query} ». Essaie un seul mot du titre.` : "Le catalogue est vide. Lance l'import pour le remplir."}</p>}
+        {query && rows.length < 5 && (demande
+          ? <p role="status" className="mt-4 font-bold">{demande === "limite" ? "Tu as déjà fait 50 demandes. On s'en occupe d'abord." : "C'est noté. Les séries demandées sont ajoutées en premier."}</p>
+          : <form action={requestSeries} className="mt-4">
+              <input type="hidden" name="title" value={query} />
+              <button className="button-quiet">Demander « {query} »</button>
+            </form>)}
         <ul className="mt-6 divide-y-2 divide-ink/15">
           {rows.slice(0, limit).map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-4 py-3">
