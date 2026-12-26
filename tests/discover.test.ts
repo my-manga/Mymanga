@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseRecords, type BnfRecord } from "../scripts/bnf-lib";
-import { discover, publisherName } from "../scripts/discover-lib";
+import { discover, discoverEditions, publisherName } from "../scripts/discover-lib";
 
 let n = 0;
 const rec = (setId: string | null, number: number, over: Partial<BnfRecord> = {}): BnfRecord => ({
@@ -22,9 +22,29 @@ describe("découverte d'une série à la BnF", () => {
     expect(discover("Bleach", set("A", 1, 10, { publisher: "pocket jeunesse" })).ok).toBe(false);
     expect(discover("Bleach", set("A", 1, 10, { setTitle: "Bleach, le roman" })).ok).toBe(false);
   });
+  it("sépare les éditions au lieu de refuser la série", () => {
+    const names = (rs: BnfRecord[]) => discoverEditions("Bleach", rs).map((e) => [e.name, e.publisher, e.count]);
+    const old = set("A", 1, 25, { year: 2001 }), recent = set("B", 1, 25, { year: 2017 });
+    expect(names([...old, ...recent]).toSorted()).toEqual([["de 2001, 18 cm", "Glénat", 25], ["de 2017, 18 cm", "Glénat", 25]]);
+    // L'édition courante reste « Simple »; une réimpression partielle ne compte pas, un grand format oui.
+    expect(names([...old, ...set("C", 1, 10, { year: 2012 }), ...set("D", 1, 12, { year: 2020, height: "22 cm" }), ...set("E", 1, 12, { publisher: "pika", year: 2019 })]))
+      .toEqual([["Simple", "Glénat", 25], ["de 2020, 22 cm", "Glénat", 12], ["de 2019, 18 cm", "Pika", 12]]);
+    expect(names([...old, ...recent, ...set("F", 1, 8, { height: "22 cm" }).filter((r) => r.number! % 3)])).toHaveLength(2);
+  });
   it("reconnaît les noms d'éditeurs de la BnF", () => {
     expect(["pika ed", "dargaud benelux kana", "ed ki oon", "kaze manga", "generation comics panini france", "efsa"].map(publisherName))
       .toEqual(["Pika", "Kana", "Ki-oon", "Crunchyroll Éditions (ex-Kazé)", "Panini Manga", null]);
+  });
+  it("complète ou forme une série avec des notices isolées", () => {
+    const loose = (from: number, to: number) => set("x", from, to).map((r) => ({ ...r, setId: null, publisher: "glenat editions" }));
+    expect(discover("Bleach", [...set("A", 1, 15), ...loose(16, 22)])).toMatchObject({ ok: true, count: 22, found: 22 });
+    expect(discover("Bleach", [...set("A", 1, 1), ...loose(1, 25)])).toMatchObject({ ok: true, count: 25, found: 25 });
+  });
+  it("lit le titre d'un tome récent, pas celui de sa collection", () => {
+    const field = (tag: string, subs: Record<string, string>) => `<datafield tag="${tag}">${Object.entries(subs).map(([c, v]) => `<subfield code="${c}">${v}</subfield>`).join("")}</datafield>`;
+    const xml = (fields: string) => `<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData><record>${fields}</record></recordData></record></records></searchRetrieveResponse>`;
+    expect(parseRecords(xml(field("200", { a: "&#136;L'&#137;atelier", h: "14" }) + field("225", { a: "Seinen" }))).records[0]).toMatchObject({ setTitle: "L'atelier", number: 14 });
+    expect(parseRecords(xml(field("200", { a: "Le choc" }) + field("225", { a: "Naruto", v: "12" }))).records[0]).toMatchObject({ setTitle: "Naruto", number: 12 });
   });
   it("survit à une notice vide", () => {
     const { records } = parseRecords("<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData/></record></records></searchRetrieveResponse>");

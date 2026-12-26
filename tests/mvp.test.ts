@@ -12,10 +12,11 @@ import { ALICE, BOB, testDb } from "./helpers";
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
 describe("CSV de collection", () => {
-  const shelf = { edition_id: 1, title: "L'Attaque, \"spécial\"", edition_name: "Simple", publisher: "Pika", status: "ongoing", numbers: range(1, 10), owned: [1, 2, 3, 5], upcoming: [10] };
+  const shelf = { edition_id: 1, title: "L'Attaque, \"spécial\"", edition_name: "Simple", publisher: "Pika", status: "ongoing", numbers: range(1, 10), owned: [1, 2, 3, 5], upcoming: [10], read: [1, 2] };
   it("se réimporte tel quel", () => {
     const csv = collectionToCsv([shelf]);
     expect(csv).toContain('"1 à 3, 5"');
+    expect(csv.trimEnd().split(/\r?\n/).at(-1)).toMatch(/,"?1(, | à )2"?$/);
     expect(csv).toContain("4, 6 à 9"); // le tome à venir n'est pas manquant
     const { entries, problems } = parseCollection(csv);
     expect(problems).toEqual([]);
@@ -32,6 +33,10 @@ describe("CSV de collection", () => {
     const at = (text: string) => matchEditions(parseCollection(text).entries, cat);
     expect(at("Série,Tomes possédés\nNaruto,1")).toMatchObject({ items: [], problems: [expect.stringContaining("plusieurs")] });
     expect(at("Série,Éditeur,Tomes possédés\nNaruto,Kana,1").items).toEqual([{ edition: 1, from: 1, to: 1 }]);
+    const gto = [["de 2001, 18 cm", 5], ["de 2017, 18 cm", 6]].map(([name, id]) => ({ id: id as number, name: name as string, publisher: { name: "Pika" }, series: { slug: "gto" } }));
+    expect(matchEditions(parseCollection("Série,Tomes possédés\nGTO,1").entries, gto).problems[0]).toContain("de 2001, 18 cm ou de 2017, 18 cm");
+    expect(matchEditions(parseCollection("Série,Tomes possédés\nGTO,1").entries, gto.slice(1)).items).toEqual([{ edition: 6, from: 1, to: 1 }]);
+    expect(matchEditions(parseCollection('Série,Édition,Tomes possédés\nGTO,"de 2001, 18 cm",1').entries, gto).items[0]!.edition).toBe(5);
     expect(at("Série,Tomes possédés\nInconnu,1").problems[0]).toContain("absente");
   });
 });

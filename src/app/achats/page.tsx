@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Buy, Disclosure } from "@/components/buy";
+import { Header } from "@/components/header";
+import { requireUser } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "À acheter" };
+
+type Want = { edition_id: number; title: string; edition_name: string; volume_id: number; number: number | null; label: string | null; isbn13: string | null; missing: number };
+
+export default async function ShoppingPage() {
+  const { supabase } = await requireUser();
+  // Les séries commencées d'abord, puis les plus faciles à compléter.
+  const { data, error } = await supabase.from("my_wants").select("*").order("started", { ascending: false }).order("missing").order("title").order("edition_id");
+  if (error) throw error;
+  const list = data as Want[];
+  return (
+    <>
+      <Header />
+      <main className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
+        <div>
+          <h1 className="font-display text-3xl">À acheter</h1>
+          <p className="mt-2 text-lg">{list.length ? "Le prochain tome qui te manque dans chaque série. Les plus proches d'être complètes sont en haut." : "Il ne te manque aucun tome paru dans les séries que tu suis."}</p>
+          {list.some((r) => r.isbn13) && <Disclosure />}
+        </div>
+        <ul className="divide-y-2 divide-ink/15">
+          {list.map((r) => (
+            <li key={r.edition_id} className="py-4">
+              <h2 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/tome/${r.volume_id}`}>{r.title}, {r.label ?? `tome ${r.number}`}</Link></h2>
+              {r.edition_name !== "Simple" && <p className="text-soft">Édition {r.edition_name}</p>}
+              <p>{r.missing === 1 ? "C'est le dernier qui te manque" : `Il t'en manque ${r.missing}`}</p>
+              {r.isbn13 && <Buy isbn={r.isbn13} />}
+            </li>
+          ))}
+        </ul>
+      </main>
+    </>
+  );
+}

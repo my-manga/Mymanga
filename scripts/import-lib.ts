@@ -142,14 +142,14 @@ export async function importCatalogue(db: Db, input: { series: Row[]; volumes?: 
     report.isbns = (await db.query(
       `insert into volume_isbn (isbn13, volume_id, source_id, published_year, list_price_eur)
        select x.isbn, v.id, $1, x.year, x.price
-       from unnest($2::text[], $3::text[], $4::text[], $5::int[], $6::int[], $7::numeric[]) as x(slug, publisher, isbn, number, year, price)
+       from unnest($2::text[], $3::text[], $4::text[], $5::int[], $6::int[], $7::numeric[], $8::text[]) as x(slug, publisher, isbn, number, year, price, edition)
        join series s on s.slug = x.slug
-       join edition e on e.series_id = s.id and e.name = 'Simple' and e.language = 'fr'
+       join edition e on e.series_id = s.id and e.name = x.edition and e.language = 'fr'
        join publisher p on p.id = e.publisher_id and (p.name = x.publisher or x.publisher = any(p.aliases))
        join volume v on v.edition_id = e.id and v.number = x.number
        on conflict (isbn13) do nothing returning isbn13`,
       [feed, valid.map((r) => slugify(r["Série"]!)), valid.map((r) => parsePublisher(r["Éditeur"]!).name), valid.map((r) => toIsbn13(r["ISBN"]!)),
-        valid.map((r) => Number(r["Tome"])), valid.map((r) => Number(r["Année"]) || null), valid.map((r) => Number(r["Prix France"]) || null)])).rows.length;
+        valid.map((r) => Number(r["Tome"])), valid.map((r) => Number(r["Année"]) || null), valid.map((r) => Number(r["Prix France"]) || null), valid.map((r) => r["Édition"] || "Simple")])).rows.length;
   }
   return report;
 }

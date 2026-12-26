@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ForgetOffline } from "@/components/offline";
 import { Shelf } from "@/components/shelf";
 import { createClient } from "@/lib/supabase/server";
 import { LoginForm } from "./login-form";
@@ -23,6 +24,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="mt-3 text-lg">Entre ton courriel. On t&apos;envoie un code, sans mot de passe à retenir.</p>
       </div>
       {(await searchParams).lien === "expire" && <p role="alert" className="font-bold text-obi">Ce lien ne marche plus, ou il a été ouvert dans un autre navigateur. Demande un nouveau code.</p>}
+      <ForgetOffline />
       <LoginForm />
       <Link className="underline" href="/confidentialite">Confidentialité</Link>
     </main>

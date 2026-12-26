@@ -15,6 +15,7 @@
     "isbn": "tsx scripts/isbn.ts",
     "discover": "tsx scripts/discover.ts",
     "setup": "tsx scripts/setup.ts",
+    "catalogue": "tsx scripts/catalogue.ts",
     "backup": "tsx scripts/backup.ts"
   },
   "dependencies": {

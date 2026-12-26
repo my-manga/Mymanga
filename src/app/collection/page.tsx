@@ -12,9 +12,13 @@ const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 export default async function CollectionPage() {
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.from("my_shelf").select("*").order("title").order("edition_id");
-  if (error) throw error;
+  const [{ data, error }, loans] = await Promise.all([
+    supabase.from("my_shelf").select("*").order("title").order("edition_id"),
+    supabase.from("my_loans").select("copy_id", { count: "exact", head: true }),
+  ]);
+  if (error ?? loans.error) throw error ?? loans.error;
   const shelves = data as ShelfRow[];
+  const unread = shelves.reduce((n, s) => { const read = new Set(s.read); return n + s.owned.filter((v) => !read.has(v)).length; }, 0);
   const owned = shelves.reduce((n, s) => n + s.owned.length, 0);
   const missing = shelves.reduce((n, s) => n + s.numbers.length - s.owned.length - s.upcoming.length, 0);
 
@@ -31,6 +35,11 @@ export default async function CollectionPage() {
         ) : (
           <>
             <p className="mt-2 text-lg">Tu as {plural(owned, "tome")}. Il t&apos;en manque {missing} sur {plural(shelves.length, "série")}.</p>
+            <nav aria-label="Mes listes" className="mt-4 flex flex-wrap gap-2">
+              {unread > 0 && <Link className="button-quiet" href="/lecture">À lire ({unread})</Link>}
+              {missing > 0 && <Link className="button-quiet" href="/achats">À acheter</Link>}
+              {loans.count! > 0 && <Link className="button-quiet" href="/prets">Prêtés ({loans.count})</Link>}
+            </nav>
             <ul className="mt-8 space-y-9">
               {shelves.map((s) => {
                 const have = new Set([...s.owned, ...s.upcoming]);
