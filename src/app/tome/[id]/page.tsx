@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { toggleVolume } from "@/app/actions";
+import { giveBack, toggleRead, toggleVolume } from "@/app/actions";
 import { Buy, Disclosure } from "@/components/buy";
 import { Header } from "@/components/header";
 import { Offer } from "@/components/offer";
-import { describeQcDate } from "@/lib/dates";
+import { describeQcDate, formatDay } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
+import { LendForm } from "./lend-form";
 
 export const metadata: Metadata = { title: "Fiche du tome" };
 
 type Volume = {
-  id: number; number: number | null; label: string | null; copy: { id: number }[]; volume_isbn: { isbn13: string; published_year: number | null }[];
+  id: number; number: number | null; label: string | null; copy: { id: number; lent_to: string | null; lent_on: string | null }[]; reading: { read_on: string | null }[]; volume_isbn: { isbn13: string; published_year: number | null }[];
   edition: { id: number; name: string; publisher: { name: string }; series: { title: string } };
   offer: { price_cents: number | null; url: string; checked_at: string; retailer: { name: string } }[];
 };
@@ -22,7 +23,7 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!/^\d{1,15}$/.test(id)) notFound();
   const [volume, qc, best] = await Promise.all([
-    supabase.from("volume").select("id, number, label, copy(id), volume_isbn(isbn13, published_year), edition(id, name, publisher(name), series(title)), offer(price_cents, url, checked_at, retailer(name))").eq("id", id).maybeSingle(),
+    supabase.from("volume").select("id, number, label, copy(id, lent_to, lent_on), reading(read_on), volume_isbn(isbn13, published_year), edition(id, name, publisher(name), series(title)), offer(price_cents, url, checked_at, retailer(name))").eq("id", id).maybeSingle(),
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("volume_id", id).maybeSingle(),
     supabase.from("best_isbn").select("isbn13").eq("volume_id", id).maybeSingle(),
   ]);
@@ -32,6 +33,7 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
   const v = volume.data as unknown as Volume;
   const date = qc.data as VolumeQc;
   const owned = v.copy.length > 0;
+  const read = v.reading.length > 0;
   const isbn = best.data?.isbn13 as string | undefined;
   const others = v.volume_isbn.filter((i) => i.isbn13 !== isbn);
   // Ces deux marchands ont leurs propres boutons : ici, seulement les prix relevés ailleurs.
@@ -48,13 +50,36 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
         <div className={`p-5 ${owned ? "bg-ink text-sheet" : date.upcoming ? "bg-next" : "border-2 border-dashed border-ink"}`}>
           <p className="font-display text-2xl">{owned ? "Tu l'as" : date.upcoming ? "À venir" : "Tu ne l'as pas"}</p>
           <p className="mt-1">{date.qc_date_status === "unknown" ? "Date au Québec inconnue" : `Au Québec : ${describeQcDate(date.qc_date, date.qc_date_status)}`}</p>
+          {read && <p className="mt-1">Tu l&apos;as lu{v.reading[0]!.read_on && `, noté le ${formatDay(v.reading[0]!.read_on)}`}</p>}
         </div>
+        <div className="flex flex-wrap gap-2">
         <form action={toggleVolume}>
           <input type="hidden" name="edition" value={v.edition.id} />
           <input type="hidden" name="volume" value={v.id} />
           <input type="hidden" name="owned" value={owned ? "1" : "0"} />
           <button className="button-quiet">{owned ? "Retirer de ma collection" : "Ajouter à ma collection"}</button>
         </form>
+        <form action={toggleRead}>
+          <input type="hidden" name="edition" value={v.edition.id} />
+          <input type="hidden" name="volume" value={v.id} />
+          <input type="hidden" name="read" value={read ? "1" : "0"} />
+          <button className="button-quiet">{read ? "Marquer comme non lu" : "Je l'ai lu"}</button>
+        </form>
+        </div>
+        {owned && (
+          <section>
+            <h2 className="text-xl font-bold">Prêt</h2>
+            {v.copy.filter((c) => c.lent_to).map((c) => (
+              <form key={c.id} action={giveBack} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <input type="hidden" name="volume" value={v.id} />
+                <input type="hidden" name="copy" value={c.id} />
+                <p className="break-words">Prêté à <strong>{c.lent_to}</strong> le {formatDay(c.lent_on!)}</p>
+                <button className="button-quiet">On me l&apos;a rendu</button>
+              </form>
+            ))}
+            {v.copy.some((c) => !c.lent_to) && <LendForm volume={v.id} />}
+          </section>
+        )}
         <section>
           <h2 className="text-xl font-bold">Acheter</h2>
           {isbn ? (

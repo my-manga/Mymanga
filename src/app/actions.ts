@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { todayInQuebec } from "@/lib/dates";
 import { inRanges, parseRanges } from "@/lib/ranges";
 import { siteUrl } from "@/lib/site";
 import { createClient, requireUser } from "@/lib/supabase/server";
@@ -73,6 +74,41 @@ export async function toggleVolume(form: FormData) {
   revalidatePath(`/tome/${volume_id}`);
 }
 
+export async function toggleRead(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const volume_id = idOf(form, "volume");
+  const { error } = form.get("read") === "1"
+    ? await supabase.from("reading").delete().eq("user_id", userId).eq("volume_id", volume_id)
+    : await markRead(supabase, userId, [volume_id]);
+  if (error) throw error;
+  revalidatePath(`/edition/${idOf(form, "edition")}`);
+  revalidatePath(`/tome/${volume_id}`);
+  revalidatePath("/lecture");
+}
+
+export async function lend(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  const volume_id = idOf(form, "volume");
+  const lent_to = String(form.get("to") ?? "").trim();
+  if (!lent_to || lent_to.length > 60) return { error: "Entre un nom de 60 caractères ou moins." };
+  // Un seul exemplaire à la fois, même avec des doublons.
+  const { data, error } = await supabase.from("copy").select("id").eq("user_id", userId).eq("volume_id", volume_id).is("lent_to", null).order("id").limit(1);
+  if (error) throw error;
+  if (!data[0]) return { error: "Tu n'as pas d'exemplaire à prêter." };
+  const res = await supabase.from("copy").update({ lent_to, lent_on: todayInQuebec() }).eq("id", data[0].id);
+  if (res.error) throw res.error;
+  revalidatePath(`/tome/${volume_id}`);
+  return {};
+}
+
+export async function giveBack(form: FormData) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("copy").update({ lent_to: null, lent_on: null }).eq("id", idOf(form, "copy"));
+  if (error) throw error;
+  revalidatePath(`/tome/${idOf(form, "volume")}`);
+  revalidatePath("/prets");
+}
+
 export async function editRange(_: FormState, form: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   const edition = idOf(form, "edition");
@@ -86,14 +122,24 @@ export async function editRange(_: FormState, form: FormData): Promise<FormState
   if (!ids.length) return { error: "Aucun de ces tomes n'est au catalogue pour cette édition.", ranges };
 
   const removing = form.get("intent") === "remove";
+  const n = ids.length;
+  if (form.get("list") === "reading") {
+    const { error } = removing ? await supabase.from("reading").delete().eq("user_id", userId).in("volume_id", ids) : await markRead(supabase, userId, ids);
+    if (error) throw error;
+    revalidatePath(`/edition/${edition}`);
+    return { message: `${n} tome${n > 1 ? "s" : ""} ${removing ? "à lire" : `lu${n > 1 ? "s" : ""}`}.` };
+  }
   const res = removing
     ? await supabase.from("copy").delete().eq("user_id", userId).in("volume_id", ids)
     : await addMissing(supabase, userId, ids);
   if (res.error) throw res.error;
   revalidatePath(`/edition/${edition}`);
-  const n = ids.length;
   return { message: `${n} tome${n > 1 ? "s" : ""} ${removing ? "hors de" : "dans"} ta collection.` };
 }
+
+/** Un tome déjà lu garde sa première date. */
+const markRead = async (supabase: Awaited<ReturnType<typeof createClient>>, user_id: string, ids: number[]) =>
+  supabase.from("reading").upsert(ids.map((volume_id) => ({ user_id, volume_id, read_on: todayInQuebec() })), { onConflict: "user_id,volume_id", ignoreDuplicates: true });
 
 async function addMissing(supabase: Awaited<ReturnType<typeof createClient>>, user_id: string, ids: number[]) {
   const { data, error } = await supabase.from("copy").select("volume_id").eq("user_id", user_id).in("volume_id", ids);

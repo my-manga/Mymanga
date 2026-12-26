@@ -18,6 +18,8 @@ export function publisherName(bnf: string): string | null {
 export type FoundIsbn = { isbn: string; number: number; year: number | null; price: number | null };
 export type Discovery = { ok: true; publisher: string; count: number; found: number; setIds: string[]; isbns: FoundIsbn[] } | { ok: false; reason: string };
 
+export type Edition = Extract<Discovery, { ok: true }> & { name: string };
+
 /** Part des tomes 1 à N que la BnF doit connaître pour qu'on croie au nombre N. */
 const COVERAGE = 0.85;
 
@@ -43,4 +45,41 @@ export function discover(title: string, records: BnfRecord[]): Discovery {
   const publisher = names.toSorted((a, b) => names.filter((n) => n === b).length - names.filter((n) => n === a).length)[0]!;
   return { ok: true, publisher, count: last, found: found.size, setIds: [...new Set(chosen.flatMap((r) => r.setId ?? []))],
     isbns: [...isbns].map(([isbn, number]) => ({ isbn, number, ...details.get(isbn)! })).sort((a, b) => a.number - b.number || a.isbn.localeCompare(b.isbn)) };
+}
+
+const mode = <T>(xs: T[]) => xs.toSorted((a, b) => xs.filter((x) => x === b).length - xs.filter((x) => x === a).length)[0]!;
+
+/**
+ * Toutes les éditions fiables d'une série. L'édition courante s'appelle « Simple ».
+ * Les autres portent leur année et leur format, par exemple « de 2017, 22 cm ».
+ * À partir de 28 cm, c'est une BD européenne du même titre.
+ */
+export function discoverEditions(title: string, records: BnfRecord[]): Edition[] {
+  const main = discover(title, records);
+  const editions: (Edition & { height: number })[] = [];
+  const sets = Map.groupBy(records.filter((r) => r.setId && r.french && r.number && r.isbns.length > 0 && publisherName(r.publisher) && searchKey(r.setTitle) === searchKey(title)), (r) => r.setId!);
+  const height = (rs: BnfRecord[]) => mode(rs.map((r) => parseInt(r.height) || 0));
+  if (main.ok) editions.push({ ...main, name: "Simple", height: height(main.setIds.flatMap((id) => sets.get(id) ?? [])) });
+
+  const others = [...sets].map(([id, rs]) => {
+    const byIsbn = Map.groupBy(rs.flatMap((r) => r.isbns.map((isbn) => ({ isbn, number: r.number!, year: r.year, price: r.price }))), (i) => i.isbn);
+    // Un ISBN sur deux tomes différents est une erreur de notice.
+    const isbns = [...byIsbn.values()].filter((xs) => new Set(xs.map((x) => x.number)).size === 1).map((xs) => xs[0]!)
+      .sort((a, b) => a.number - b.number || a.isbn.localeCompare(b.isbn));
+    const numbers = new Set(isbns.map((i) => i.number));
+    const years = rs.map((r) => r.year).filter((y) => y !== null);
+    return { ok: true as const, publisher: mode(rs.map((r) => publisherName(r.publisher)!)), count: Math.max(0, ...numbers), found: numbers.size, setIds: [id], isbns,
+      height: height(rs), year: years.length ? Math.min(...years) : null };
+  }).filter((e) => e.count >= 3 && e.found / e.count >= COVERAGE && e.height && e.height < 28 && e.year).sort((a, b) => b.count - a.count);
+
+  for (const { year, ...e } of others) {
+    if (editions.some((k) => k.setIds.includes(e.setIds[0]!))) continue;
+    // Même éditeur, même format, moins de tomes : une réimpression partielle, pas une autre édition.
+    if (editions.some((k) => k.publisher === e.publisher && Math.abs(k.height - e.height) <= 1 && (k.name === "Simple" || k.count > e.count))) continue;
+    const name = `de ${year}, ${e.height} cm`;
+    const taken = new Set(editions.flatMap((k) => k.isbns.map((i) => i.isbn)));
+    if (editions.some((k) => k.publisher === e.publisher && k.name === name) || e.isbns.some((i) => taken.has(i.isbn))) continue;
+    editions.push({ ...e, name });
+  }
+  return editions.map(({ height: _, ...e }) => e);
 }

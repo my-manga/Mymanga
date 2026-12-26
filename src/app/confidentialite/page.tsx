@@ -7,7 +7,7 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto max-w-2xl space-y-6 px-4 py-12 text-lg [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-1">
       <h1 className="font-display text-3xl">Confidentialité</h1>
-      <section><h2>Ce qu&apos;on garde</h2><p>Ton courriel, les séries que tu suis, tes tomes, les codes-barres que tu associes et ton choix pour les alertes. On compte aussi les codes-barres inconnus, sans noter qui les a scannés.</p></section>
+      <section><h2>Ce qu&apos;on garde</h2><p>Ton courriel, les séries que tu suis, tes tomes, tes lectures, tes prêts, les codes-barres que tu associes et ton choix pour les alertes. On compte aussi les codes-barres inconnus, sans noter qui les a scannés.</p></section>
       <section><h2>Pourquoi</h2><p>Pour te connecter, afficher ta collection et t&apos;écrire si tu actives les alertes. Tes données ne sont pas vendues et l&apos;app n&apos;utilise aucun outil publicitaire ni de mesure d&apos;audience.</p></section>
       <section><h2>La caméra</h2><p>Le code-barres est lu sur ton appareil. L&apos;image n&apos;est ni envoyée ni enregistrée.</p></section>
       <section><h2>Témoins</h2><p>Seuls des témoins de connexion sont utilisés. Sans eux, tu devrais entrer un code à chaque page.</p></section>

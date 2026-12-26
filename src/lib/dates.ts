@@ -10,3 +10,9 @@ export function describeQcDate(date: string | null, status: QcDateStatus): strin
   if (status === "estimated") return `vers ${month}, estimation`;
   return status === "announced" ? `${day}, à confirmer` : day;
 }
+
+/** « 2026-12-25 » -> « 25 décembre 2026 ». */
+export const formatDay = (day: string) => describeQcDate(day, "confirmed");
+
+/** Date du jour à l'heure du Québec, peu importe où roule le serveur. */
+export const todayInQuebec = (now = new Date()) => now.toLocaleDateString("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" });
