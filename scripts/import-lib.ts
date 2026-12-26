@@ -5,7 +5,7 @@ import { searchKey, slugify } from "../src/lib/text";
 
 /** Interface commune à pg et à PGlite. */
 export type Db = { query(sql: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }> };
-export type Report = { series: number; volumes: number; dates: number; offers: number; copies: number; warnings: string[] };
+export type Report = { series: number; volumes: number; isbns: number; dates: number; offers: number; copies: number; warnings: string[] };
 
 const STATUS: Record<string, string> = { "en cours": "ongoing", terminee: "finished", "en pause": "paused", abandonnee: "cancelled" };
 const RETAILERS: Record<string, string> = { "www.leslibraires.ca": "leslibraires.ca", "www.archambault.ca": "Archambault", "www.renaud-bray.com": "Renaud-Bray" };
@@ -29,8 +29,8 @@ export function parseDate(raw: string): { on: string; precision: "day" | "month"
 }
 
 /** Relançable sans créer de doublons. L'appelant gère la transaction. */
-export async function importCatalogue(db: Db, input: { series: Row[]; volumes?: Row[]; userEmail?: string }): Promise<Report> {
-  const report: Report = { series: 0, volumes: 0, dates: 0, offers: 0, copies: 0, warnings: [] };
+export async function importCatalogue(db: Db, input: { series: Row[]; volumes?: Row[]; isbns?: Row[]; userEmail?: string }): Promise<Report> {
+  const report: Report = { series: 0, volumes: 0, isbns: 0, dates: 0, offers: 0, copies: 0, warnings: [] };
   const warn = (m: string) => report.warnings.push(m);
   const id = async (sql: string, params: unknown[]) => Number((await db.query(sql, params)).rows[0]!.id);
 
@@ -132,6 +132,24 @@ export async function importCatalogue(db: Db, input: { series: Row[]; volumes?: 
        on conflict (volume_id, retailer_id) do update set price_cents = excluded.price_cents, url = excluded.url, checked_at = now()`,
       [volume, retailerId, price, link]);
     report.offers++;
+  }
+
+  if (input.isbns?.length) {
+    const feed = await id("insert into source (name, kind) values ('Bibliothèque nationale de France', 'feed') on conflict (name) do update set kind = 'feed' returning id", []);
+    const valid = input.isbns.filter((r) => toIsbn13(r["ISBN"] ?? "") && /^\d+$/.test(r["Tome"] ?? ""));
+    if (valid.length < input.isbns.length) warn(`${input.isbns.length - valid.length} lignes d'ISBN illisibles.`);
+    // Un ISBN déjà rattaché, à la main ou par un scan, garde son tome.
+    report.isbns = (await db.query(
+      `insert into volume_isbn (isbn13, volume_id, source_id, published_year, list_price_eur)
+       select x.isbn, v.id, $1, x.year, x.price
+       from unnest($2::text[], $3::text[], $4::text[], $5::int[], $6::int[], $7::numeric[]) as x(slug, publisher, isbn, number, year, price)
+       join series s on s.slug = x.slug
+       join edition e on e.series_id = s.id and e.name = 'Simple' and e.language = 'fr'
+       join publisher p on p.id = e.publisher_id and (p.name = x.publisher or x.publisher = any(p.aliases))
+       join volume v on v.edition_id = e.id and v.number = x.number
+       on conflict (isbn13) do nothing returning isbn13`,
+      [feed, valid.map((r) => slugify(r["Série"]!)), valid.map((r) => parsePublisher(r["Éditeur"]!).name), valid.map((r) => toIsbn13(r["ISBN"]!)),
+        valid.map((r) => Number(r["Tome"])), valid.map((r) => Number(r["Année"]) || null), valid.map((r) => Number(r["Prix France"]) || null)])).rows.length;
   }
   return report;
 }

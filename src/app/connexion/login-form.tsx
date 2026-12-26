@@ -18,6 +18,7 @@ export function LoginForm() {
               <input className="field tracking-widest" id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,12}" required autoFocus />
               <button className="button shrink-0" disabled={verifying}>Se connecter</button>
             </div>
+            <p>Si tu reçois un lien plutôt qu&apos;un code, ouvre-le dans ce navigateur.</p>
           </form>
           <form action={send}>
             <input type="hidden" name="email" value={sent.email} />

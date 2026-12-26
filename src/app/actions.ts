@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { inRanges, parseRanges } from "@/lib/ranges";
+import { siteUrl } from "@/lib/site";
 import { createClient, requireUser } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; message?: string; email?: string; ranges?: string };
@@ -17,7 +18,8 @@ export async function sendCode(_: FormState, form: FormData): Promise<FormState>
   const email = String(form.get("email") ?? "").trim();
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Entre une adresse courriel valide." };
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({ email });
+  const site = siteUrl();
+  const { error } = await supabase.auth.signInWithOtp({ email, options: site ? { emailRedirectTo: `${site}/auth/callback` } : undefined });
   if (error) {
     console.error("sendCode", error.code);
     return { error: error.status === 429
