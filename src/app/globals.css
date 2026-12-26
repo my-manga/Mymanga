@@ -18,6 +18,10 @@ body { background: var(--color-paper); color: var(--color-ink); font-family: var
 :focus-visible { outline: 3px solid var(--color-obi); outline-offset: 2px; }
 
 @layer components {
+  /* Avis affiché seulement dans la copie hors ligne (public/sw.js). */
+  .copy-note { display: none; }
+  [data-copie] .copy-note { display: block; }
+
   .button { @apply inline-flex min-h-11 cursor-pointer items-center justify-center bg-ink px-5 font-bold text-sheet hover:bg-obi disabled:opacity-60; }
   .button-quiet { @apply inline-flex min-h-11 cursor-pointer items-center justify-center border-2 border-ink px-5 font-bold hover:bg-sheet disabled:opacity-60; }
   .field { @apply min-h-11 w-full border-2 border-ink bg-sheet px-3 text-base; }

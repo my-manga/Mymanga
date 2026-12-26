@@ -109,6 +109,41 @@ export async function giveBack(form: FormData) {
   revalidatePath("/prets");
 }
 
+/** Une date vide ou « Effacer » enlève la note. */
+export async function noteRelease(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  const volume_id = idOf(form, "volume");
+  const released_on = form.get("clear") ? "" : String(form.get("date") ?? "");
+  if (released_on) {
+    const time = Date.parse(`${released_on}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(released_on) || !(time >= Date.UTC(1980, 0) && time < Date.now() + 3 * 365 * 86_400_000)) return { error: "Entre une date complète, d'ici trois ans." };
+  }
+  const { error } = released_on
+    ? await supabase.from("release_note").upsert({ user_id: userId, volume_id, released_on }, { onConflict: "user_id,volume_id" })
+    : await supabase.from("release_note").delete().eq("user_id", userId).eq("volume_id", volume_id);
+  if (error) throw error;
+  revalidatePath(`/tome/${volume_id}`);
+  return {};
+}
+
+export async function addNextVolume(form: FormData) {
+  const { supabase } = await requireUser();
+  const edition = idOf(form, "edition");
+  const { data, error } = await supabase.rpc("add_next_volume", { edition, expected: idOf(form, "number") });
+  if (error?.hint === "limite") redirect(`/edition/${edition}?limite=1`);
+  if (error) throw error;
+  redirect(`/tome/${data}`);
+}
+
+export async function requestSeries(form: FormData) {
+  const { supabase } = await requireUser();
+  const wanted = String(form.get("title") ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (wanted.length < 2) redirect("/catalogue");
+  const { error } = await supabase.rpc("request_series", { wanted });
+  if (error && error.hint !== "limite") throw error;
+  redirect(`/catalogue?${new URLSearchParams({ q: wanted, demande: error ? "limite" : "1" })}`);
+}
+
 export async function editRange(_: FormState, form: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   const edition = idOf(form, "edition");

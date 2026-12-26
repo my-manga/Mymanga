@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { followEdition, toggleRead, toggleVolume, unfollowEdition } from "@/app/actions";
+import { addNextVolume, followEdition, toggleRead, toggleVolume, unfollowEdition } from "@/app/actions";
 import { Header } from "@/components/header";
 import { describeQcDate } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase/server";
@@ -12,10 +12,11 @@ export const metadata: Metadata = { title: "Mes tomes" };
 
 type Edition = { id: number; name: string; publisher: { name: string }; series: { title: string }; follow: { edition_id: number }[] };
 
-export default async function EditionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string | string[] }> }) {
+export default async function EditionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string | string[]; limite?: string | string[] }> }) {
   const { supabase } = await requireUser();
   const { id } = await params;
-  const reading = (await searchParams).vue === "lecture";
+  const { vue, limite } = await searchParams;
+  const reading = vue === "lecture";
   if (!/^\d{1,15}$/.test(id)) notFound();
   const [edition, volumes, dates] = await Promise.all([
     supabase.from("edition").select("id, name, publisher(name), series(title), follow(edition_id)").eq("id", id).maybeSingle(),
@@ -31,6 +32,7 @@ export default async function EditionPage({ params, searchParams }: { params: Pr
     id: v.id as number, name: v.label ?? `Tome ${v.number}`, short: v.number ?? "HS",
     owned: v.copy.length > 0, read: v.reading.length > 0, qc: qc.get(v.id),
   }));
+  const next = Math.floor(Math.max(0, ...volumes.data!.map((v) => Number(v.number)))) + 1;
   const coming = list.filter((v) => !v.owned && v.qc?.upcoming);
 
   return (
@@ -84,6 +86,18 @@ export default async function EditionPage({ params, searchParams }: { params: Pr
               <span key={c} className="flex items-center gap-2"><span aria-hidden className={`spine h-5 w-3 ${c}`} />{t}</span>))}
           </p>}
         </section>
+        {!reading && list.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="font-bold">Le tome {next} est sorti ou annoncé?</h2>
+            <p>Le catalogue a parfois du retard. Ajoute-le pour tout le monde, puis note sa date si tu la connais.</p>
+            {limite && <p role="alert" className="font-bold text-obi">Tu as déjà ajouté trois tomes à cette série ce mois-ci. Réessaie plus tard.</p>}
+            <form action={addNextVolume}>
+              <input type="hidden" name="edition" value={e.id} />
+              <input type="hidden" name="number" value={next} />
+              <button className="button-quiet">Ajouter le tome {next} au catalogue</button>
+            </form>
+          </section>
+        )}
         {e.follow.length > 0 && !list.some((v) => v.owned) && (
           <form action={unfollowEdition}>
             <input type="hidden" name="edition" value={e.id} />

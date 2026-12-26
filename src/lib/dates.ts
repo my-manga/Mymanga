@@ -1,4 +1,4 @@
-export type QcDateStatus = "confirmed" | "announced" | "month" | "estimated" | "unknown";
+export type QcDateStatus = "confirmed" | "announced" | "month" | "estimated" | "mine" | "unknown";
 
 /** Une estimation n'est jamais présentée comme une date sûre. */
 export function describeQcDate(date: string | null, status: QcDateStatus): string {
@@ -8,6 +8,7 @@ export function describeQcDate(date: string | null, status: QcDateStatus): strin
   const day = d.toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   if (status === "month") return month;
   if (status === "estimated") return `vers ${month}, estimation`;
+  if (status === "mine") return `${day}, ta date`;
   return status === "announced" ? `${day}, à confirmer` : day;
 }
 

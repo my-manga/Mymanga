@@ -17,6 +17,8 @@ const read: ReadCatalogue = async (file) => {
 const db = await connect();
 try {
   console.log(await loadCatalogue(db, read));
+  const { rows } = await db.query("select min(title) as title, count(*)::int as n from series_request group by lower(title) order by n desc, title limit 30");
+  if (rows.length) console.log(`Séries demandées : ${rows.map((r) => (r.n > 1 ? `${r.title} (${r.n})` : r.title)).join(", ")}.`);
 } finally {
   await db.end();
 }

@@ -61,6 +61,12 @@ Leurs conditions d'utilisation interdisent l'accès automatisé et l'extraction 
 ## Scanner
 La caméra exige HTTPS, sauf sur `localhost`. Un ISBN inconnu s'associe une fois à un tome, pour ce compte seulement. La table `isbn_miss` compte les codes inconnus : ce sont les premiers à ajouter au catalogue.
 
+## Contributions
+Un utilisateur peut ajouter le tome qui suit le dernier (trois par série et 40 au total par mois), noter une date de sortie d'ici et demander une série. Une date notée par deux comptes s'affiche pour tous, « à confirmer ». `volume_added` garde qui a ajouté quel tome, et `npm run catalogue` affiche les séries demandées.
+
+## Hors ligne
+`public/sw.js` garde une copie de la collection et de la liste d'achats, en lecture seule. Elle est mise à jour à chaque visite et effacée à la déconnexion. Elle ne marche qu'en HTTPS ou sur `localhost`.
+
 ## Vérifier
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build

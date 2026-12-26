@@ -8,6 +8,7 @@ import { Offer } from "@/components/offer";
 import { describeQcDate, formatDay } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
+import { DateForm } from "./date-form";
 import { LendForm } from "./lend-form";
 
 export const metadata: Metadata = { title: "Fiche du tome" };
@@ -66,6 +67,10 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
           <button className="button-quiet">{read ? "Marquer comme non lu" : "Je l'ai lu"}</button>
         </form>
         </div>
+        {date.qc_date_status !== "confirmed" && <section>
+          <h2 className="text-xl font-bold">Date de sortie</h2>
+          <DateForm volume={v.id} date={date.qc_date_status === "mine" ? date.qc_date : null} />
+        </section>}
         {owned && (
           <section>
             <h2 className="text-xl font-bold">Prêt</h2>
