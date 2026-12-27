@@ -39,7 +39,7 @@ it("lit les auteurs, les pages, le format et l'âge d'une notice, sans le traduc
     ${field("073", ["a", "9782344071137"])}${field("200", ["a", "Bleach"], ["h", "11"])}${field("215", ["a", "1 vol. (190 p.)"], ["d", "18 cm"])}${field("333", ["a", "À partir de 13 ans"])}
     ${field("700", ["a", "Kubo"], ["b", "Tite"], ["4", "070"])}${field("702", ["a", "Dupont"], ["b", "Anne"], ["4", "730"])}
   </record></recordData></record></records></searchRetrieveResponse>`;
-  expect(detailsOf(parseRecords(xml).records, ["9782344071137", "9782344065662"])).toEqual([{ isbn: "9782344071137", pages: 190, height: 18, authors: ["Tite Kubo"], age: 13 }]);
+  expect(detailsOf(parseRecords(xml).records, ["9782344071137", "9782344065662"])).toEqual([{ isbn: "9782344071137", pages: 190, height: 18, authors: ["Tite Kubo"], age: 13, summary: null }]);
 });
 
 it("retrouve l'ancien ISBN d'un vieux tome", () => {

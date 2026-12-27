@@ -5,7 +5,7 @@ import { searchKey } from "../src/lib/text";
 export type BnfRecord = {
   setId: string | null; setTitle: string; number: number | null;
   isbns: string[]; publisher: string; price: number | null; height: string; year: number | null; listed: string | null; french: boolean;
-  subtitle?: string; pages?: number | null; age?: number | null; authors?: string[];
+  subtitle?: string; pages?: number | null; age?: number | null; authors?: string[]; summary?: string | null;
 };
 export type Match = { isbns: Map<string, number>; details: Map<string, { year: number | null; price: number | null; listed: string | null }>; note?: string };
 
@@ -29,6 +29,15 @@ function authorsOf(fields: Field[]): string[] {
     return roles.length > 0 && roles.every((r) => r === "730" || r === "010") ? [] : [[...sub("b").slice(0, 1), ...sub("a").slice(0, 1)].join(" ")];
   });
   return [...new Set(names.filter(Boolean))].slice(0, 4);
+}
+
+/** Le résumé de l'éditeur : sans balises, phrases séparées, coupé à la fin d'une phrase s'il est très long. */
+export function tidySummary(raw: string | undefined): string | null {
+  const text = (raw ?? "").replace(/<[^>]*>/g, " ").replace(/([a-zà-ÿ]\s?[.!?…]+)(?=[A-ZÀ-Ý«])/g, "$1 ").replace(/\s+/g, " ").trim();
+  if (text.length < 40) return null; // « Manga. » ne résume rien
+  if (text.length <= 1500) return text;
+  const cut = text.slice(0, 1500);
+  return cut.slice(0, Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? ")) + 1) || `${cut.trimEnd()}…`;
 }
 
 export function parseRecords(xml: string): { total: number; records: BnfRecord[] } {
@@ -61,6 +70,7 @@ export function parseRecords(xml: string): { total: number; records: BnfRecord[]
         pages: Number(/(\d{2,4})\s*(?:p\b|pages)/.exec(get("215", "a")[0] ?? "")?.[1]) || null,
         age: Number(/partir de (\d{1,2}) ans/.exec(get("333", "a").join(" "))?.[1]) || null,
         authors: authorsOf(fields),
+        summary: tidySummary(get("330", "a")[0]),
       };
     }),
   };

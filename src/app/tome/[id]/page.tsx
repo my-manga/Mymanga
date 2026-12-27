@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { followEdition, giveBack, rateVolume, toggleRead, toggleVolume } from "@/app/actions";
+import { followEdition, giveBack, rateVolume, toggleRead, toggleVolume, toggleWish } from "@/app/actions";
 import { Buy, BuyByTitle, Disclosure, DISTRIBUTOR } from "@/components/buy";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
@@ -15,16 +15,16 @@ import { neighbours, standing } from "@/lib/volume";
 import { DateForm } from "./date-form";
 import { LendForm } from "./lend-form";
 
-type Isbn = { isbn13: string; published_year: number | null; listed_on: string | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null; cover_hash: string | null };
+type Isbn = { isbn13: string; published_year: number | null; listed_on: string | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null; summary: string | null; cover_hash: string | null };
 type Volume = {
   id: number; number: number | null; label: string | null; volume_isbn: Isbn[];
-  copy?: { id: number; lent_to: string | null; lent_on: string | null; created_at: string }[]; reading?: { read_on: string | null }[]; rating?: { stars: number }[];
+  copy?: { id: number; lent_to: string | null; lent_on: string | null; created_at: string }[]; reading?: { read_on: string | null }[]; rating?: { stars: number }[]; wish?: object[];
   edition: { id: number; name: string; status: string; publisher: { name: string }; series: { title: string }; follow?: object[] };
   offer: { price_cents: number | null; url: string; checked_at: string; retailer: { name: string } }[];
 };
 type Sibling = { id: number; number: number | null; label: string | null; copy?: object[]; volume_isbn: { published_year: number | null }[] };
 
-const PRIVATE = ", copy(id, lent_to, lent_on, created_at), reading(read_on), rating(stars)";
+const PRIVATE = ", copy(id, lent_to, lent_on, created_at), reading(read_on), rating(stars), wish(volume_id)";
 const nameOf = (v: { number: number | null; label: string | null }) => v.label ?? `Tome ${v.number}`;
 const dayOf = (at: string) => formatDay(todayInQuebec(new Date(at)));
 
@@ -34,7 +34,7 @@ type Props = { params: Promise<{ id: string }> };
 const loadVolume = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, cover_hash), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, v: data as unknown as Volume };
@@ -83,6 +83,8 @@ export default async function VolumePage({ params }: Props) {
   const lastYear = Math.max(0, ...series.flatMap((s) => s.volume_isbn.map((i) => i.published_year ?? 0)));
   const count = `${series.length} tome${series.length > 1 ? "s" : ""}`;
 
+  const summary = fact("summary") as string | null;
+  const wished = !!v.wish?.length;
   const authors = fact("authors") as string[] | null;
   const listed = fact("listed_on") as string | null;
   const year = fact("published_year") as number | null;
@@ -135,6 +137,12 @@ export default async function VolumePage({ params }: Props) {
                 <input type="hidden" name="read" value={read ? "1" : "0"} />
                 <button className={`button-quiet ${owned ? "text-ink" : "bg-paper"}`}>{read ? "Marquer comme non lu" : "Je l'ai lu"}</button>
               </form>}
+              {userId && !owned && <form action={toggleWish}>
+                <input type="hidden" name="edition" value={edition.id} />
+                <input type="hidden" name="volume" value={v.id} />
+                <input type="hidden" name="wished" value={wished ? "1" : "0"} />
+                <button className="button-quiet bg-paper">{wished ? "Retirer de mes envies" : "Ajouter à mes envies"}</button>
+              </form>}
               {userId && !edition.follow?.length && <form action={followEdition}>
                 <input type="hidden" name="edition" value={edition.id} />
                 <button className="button-quiet bg-paper">Suivre la série</button>
@@ -154,6 +162,12 @@ export default async function VolumePage({ params }: Props) {
               </form>
             )}
           </section>
+
+          {summary && <section>
+            <h2 className="subtitle">Résumé</h2>
+            <p className="mt-2 max-w-prose leading-relaxed">{summary}</p>
+            <p className="mt-2 text-sm text-soft">Résumé de l&apos;éditeur, transmis par la Bibliothèque nationale de France.</p>
+          </section>}
 
           <section>
             <h2 className="subtitle">Acheter</h2>

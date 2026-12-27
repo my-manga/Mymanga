@@ -38,6 +38,13 @@ function authorsOf(fields) {
   });
   return [...new Set(names.filter(Boolean))].slice(0, 4);
 }
+function tidySummary(raw) {
+  const text = (raw ?? "").replace(/<[^>]*>/g, " ").replace(/([a-zà-ÿ]\s?[.!?…]+)(?=[A-ZÀ-Ý«])/g, "$1 ").replace(/\s+/g, " ").trim();
+  if (text.length < 40) return null;
+  if (text.length <= 1500) return text;
+  const cut = text.slice(0, 1500);
+  return cut.slice(0, Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? ")) + 1) || `${cut.trimEnd()}…`;
+}
 function parseRecords(xml) {
   const res = parser.parse(xml).searchRetrieveResponse;
   if (!res || res.diagnostics) throw new Error("Réponse BnF inattendue.");
@@ -65,7 +72,8 @@ function parseRecords(xml) {
         subtitle: get2("200", "e")[0] ?? "",
         pages: Number(/(\d{2,4})\s*(?:p\b|pages)/.exec(get2("215", "a")[0] ?? "")?.[1]) || null,
         age: Number(/partir de (\d{1,2}) ans/.exec(get2("333", "a").join(" "))?.[1]) || null,
-        authors: authorsOf(fields)
+        authors: authorsOf(fields),
+        summary: tidySummary(get2("330", "a")[0])
       };
     })
   };
@@ -244,8 +252,8 @@ var PUBLISHERS = [
   [/^omake( manga| books)?$/, "Omake Books"]
 ];
 function publisherName(bnf) {
-  const key2 = house(bnf);
-  return PUBLISHERS.find(([re]) => re.test(key2))?.[1] ?? null;
+  const key3 = house(bnf);
+  return PUBLISHERS.find(([re]) => re.test(key3))?.[1] ?? null;
 }
 
 // scripts/releases-lib.ts
@@ -268,8 +276,8 @@ function findReleases(records, editions, since) {
     const full = named(`${r.setTitle} ${r.subtitle ?? ""}`);
     const fits = full.length ? full : named(r.setTitle);
     if (fits.length !== 1) continue;
-    const key2 = `${fits[0].id}|${r.number}`;
-    found.set(key2, [...found.get(key2) ?? [], { edition: fits[0], record: r }]);
+    const key3 = `${fits[0].id}|${r.number}`;
+    found.set(key3, [...found.get(key3) ?? [], { edition: fits[0], record: r }]);
   }
   return [...found.values()].flatMap((hits) => {
     const gap = (h) => h.record.price === null || h.edition.price === null ? Infinity : Math.abs(h.record.price - h.edition.price);
@@ -285,17 +293,117 @@ function detailsOf(records, isbns) {
     const authors = mine.find((r) => r.authors?.length)?.authors ?? null;
     const height = mine.map((r) => parseInt(r.height)).find((h) => h >= 10 && h <= 40) ?? null;
     const [pages, age] = [mine.find((r) => r.pages)?.pages ?? null, mine.find((r) => r.age)?.age ?? null];
-    return authors || height || pages || age ? [{ isbn, pages, height, authors, age }] : [];
+    const summary = mine.find((r) => r.summary)?.summary ?? null;
+    return authors || height || pages || age || summary ? [{ isbn, pages, height, authors, age, summary }] : [];
   });
+}
+
+// scripts/series-lib.ts
+var TYPES = "VALUES ?type { wd:Q21198342 wd:Q8274 wd:Q747381 wd:Q74262765 } ?s wdt:P31 ?type.";
+var [NOVEL, MANHWA] = ["Q747381", "Q74262765"];
+var NAMES = `SELECT DISTINCT ?s ("name" AS ?k) ?v WHERE { ${TYPES} { ?s rdfs:label ?v } UNION { ?s skos:altLabel ?v } FILTER(lang(?v) IN ("fr", "en")) }`;
+var facts = (ids) => `SELECT DISTINCT ?s ?k ?v WHERE { VALUES ?s { ${ids.map((s) => `<${s}>`).join(" ")} }
+  VALUES (?p ?k) { (wdt:P31 "type") (wdt:P136 "genre") (wdt:P2360 "audience") (wdt:P50 "author") (wdt:P110 "author") (wdt:P580 "start") (wdt:P582 "end") }
+  ?s ?p ?o. OPTIONAL { ?o rdfs:label ?label. FILTER(lang(?label) = "fr") }
+  BIND(IF(?p = wdt:P31, STR(?o), COALESCE(?label, STR(YEAR(?o)))) AS ?v) FILTER(BOUND(?v)) }`;
+var AUDIENCES = { shonen: "Shōnen", seinen: "Seinen", shojo: "Shōjo", josei: "Josei", kodomo: "Kodomo" };
+var GENRES = [
+  [/dark fantasy/, "Dark fantasy"],
+  [/isekai/, "Isekai"],
+  [/fantasy/, "Fantasy"],
+  [/action/, "Action"],
+  [/aventure/, "Aventure"],
+  [/science fiction/, "Science-fiction"],
+  [/cyberpunk/, "Cyberpunk"],
+  [/post apocalyptique|fiction apocalyptique/, "Post-apocalyptique"],
+  [/horreur|horror/, "Horreur"],
+  [/mystere/, "Mystère"],
+  [/thriller/, "Thriller"],
+  [/psychologique/, "Psychologique"],
+  [/sport|spokon/, "Sport"],
+  [/romantique|romance/, "Romance"],
+  [/comi(que|die)|comedie/, "Comédie"],
+  [/drama|drame/, "Drame"],
+  [/milieu scolaire/, "Vie scolaire"],
+  [/histoires de vie|tranche de vie|iyashikei/, "Tranche de vie"],
+  [/magical girl/, "Magical girl"],
+  [/mecha/, "Mecha"],
+  [/histori/, "Historique"],
+  [/surnaturel/, "Surnaturel"],
+  [/gourmet|cuisine/, "Cuisine"],
+  [/super ?heros/, "Superhéros"]
+];
+var audienceOf = (labels) => {
+  const found = [...new Set(labels.map((l) => AUDIENCES[searchKey(l)]).filter((a) => a !== void 0))];
+  return found.length === 1 ? found[0] : null;
+};
+var genresOf = (labels) => {
+  const found = new Set(labels.flatMap((l) => GENRES.filter(([re]) => re.test(searchKey(l))).map(([, name]) => name)));
+  if (found.has("Dark fantasy") || found.has("Isekai")) found.delete("Fantasy");
+  return GENRES.map(([, name]) => name).filter((name) => found.has(name)).slice(0, 4);
+};
+var key2 = (title) => searchKey(title).replace(/ /g, "");
+var keysOf = (title) => [key2(title), key2(title.replace(/, saison \d+$/, ""))];
+var sameAuthor = (a, b) => {
+  const words2 = new Set(a.flatMap((n) => searchKey(n).split(" ")).filter((w) => w.length > 2));
+  return b.some((n) => searchKey(n).split(" ").some((w) => words2.has(w)));
+};
+function matchSeries(titles, known) {
+  const items = /* @__PURE__ */ new Map();
+  const named = /* @__PURE__ */ new Map();
+  for (const { s, k, v } of known) {
+    if (k === "name") named.set(key2(v), (named.get(key2(v)) ?? /* @__PURE__ */ new Set()).add(s));
+    else {
+      const item = items.get(s) ?? {};
+      (item[k] ??= []).push(v);
+      items.set(s, item);
+    }
+  }
+  return titles.flatMap(({ id, title, authors }) => {
+    const ids = keysOf(title).map((k) => named.get(k)).find((found) => found) ?? [];
+    let hits = [...ids].map((s) => items.get(s) ?? {});
+    const signed = hits.filter((h) => h.author && sameAuthor(authors, h.author));
+    if (signed.length) hits = signed;
+    else if (authors.length) hits = hits.filter((h) => !h.author);
+    const isNovel = (h) => !!h.type?.length && h.type.every((t) => t.endsWith(NOVEL));
+    const comics = hits.filter((h) => !isNovel(h));
+    if (comics.length) hits = comics;
+    if (hits.length !== 1) return [];
+    const hit = hits[0];
+    const years = (k) => isNovel(hit) ? [] : (hit[k] ?? []).map(Number).filter((y) => y > 1900 && y < 2100);
+    const [started, ended] = [Math.min(...years("start")), Math.max(...years("end"))];
+    const row = {
+      id,
+      audience: audienceOf(hit.audience ?? []) ?? audienceOf(hit.genre ?? []),
+      genres: genresOf(hit.genre ?? []),
+      started: Number.isFinite(started) ? started : null,
+      ended: Number.isFinite(ended) && ended >= (Number.isFinite(started) ? started : 0) ? ended : null,
+      origin: hit.type?.some((t) => t.endsWith(MANHWA)) ? "Corée du Sud" : null
+    };
+    return row.audience || row.genres.length || row.started || row.ended || row.origin ? [row] : [];
+  });
+}
+async function ask(query) {
+  const res = await fetch("https://query.wikidata.org/sparql", { method: "POST", body: new URLSearchParams({ query, format: "json" }), headers: { "User-Agent": "catalogue-manga/1.0" }, signal: AbortSignal.timeout(58e3) });
+  if (!res.ok) throw new Error(`Wikidata : ${res.status}`);
+  const { results } = await res.json();
+  return results.bindings.map((b) => ({ s: b.s.value, k: b.k.value, v: b.v.value }));
+}
+async function findSeries(titles) {
+  if (!titles.length) return [];
+  const wanted = new Set(titles.flatMap((t) => keysOf(t.title)));
+  const names = (await ask(NAMES)).filter((f) => wanted.has(key2(f.v)));
+  const ids = [...new Set(names.map((f) => f.s))];
+  return ids.length ? matchSeries(titles, names.concat(await ask(facts(ids)))) : [];
 }
 
 // supabase/functions/catalogue/source.ts
 var chunks = (xs, n) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 async function rpc(name, body) {
-  const key2 = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const key3 = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/${name}`, {
     method: "POST",
-    headers: { apikey: key2, authorization: `Bearer ${key2}`, "content-type": "application/json" },
+    headers: { apikey: key3, authorization: `Bearer ${key3}`, "content-type": "application/json" },
     body: JSON.stringify(body)
   });
   if (!res.ok) throw new Error(`${name} : ${res.status} ${await res.text()}`);
@@ -308,7 +416,7 @@ async function releases() {
   return found.length ? rpc("add_releases", { items: found }) : 0;
 }
 async function details() {
-  const isbns = await rpc("claim_isbns", { wanted: 45 });
+  const isbns = await rpc("claim_isbns", { wanted: 60 });
   const items = (await Promise.all(chunks(isbns, 15).map(async (c) => detailsOf(await fetchByIsbn(c), c)))).flat();
   return items.length ? rpc("save_details", { items }) : 0;
 }
@@ -326,6 +434,16 @@ async function endings() {
     throw e;
   }
 }
+async function series() {
+  const titles = await rpc("claim_series", {});
+  try {
+    const items = await findSeries(titles);
+    return items.length ? await rpc("save_series", { items }) : 0;
+  } catch (e) {
+    await rpc("retry_series", {});
+    throw e;
+  }
+}
 async function quebec() {
   const page = await rpc("claim_listing", {});
   if (!page) return 0;
@@ -334,11 +452,11 @@ async function quebec() {
   return (await rpc("save_retail", { partner: "Interforum Canada", site: INTERFORUM, items, shop_links: false })).dates;
 }
 Deno.serve(async () => {
-  const results = await Promise.allSettled([releases(), details(), covers(), endings(), quebec()]);
+  const results = await Promise.allSettled([releases(), details(), covers(), endings(), quebec(), series()]);
   for (const r of results) if (r.status === "rejected") console.error(r.reason);
   const value = (r) => r.status === "fulfilled" ? r.value : "échec";
-  const [tomes, fiches, couvertures, fins, quebecois] = results.map(value);
-  const body = { tomes, fiches, couvertures, fins, quebecois };
+  const [tomes, fiches, couvertures, fins, quebecois, series_completees] = results.map(value);
+  const body = { tomes, fiches, couvertures, fins, quebecois, series_completees };
   console.log(JSON.stringify(body));
   return Response.json(body, { status: results.every((r) => r.status === "fulfilled") ? 200 : 502 });
 });

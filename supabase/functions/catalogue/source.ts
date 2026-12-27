@@ -3,8 +3,9 @@ import { findCovers, type Found } from "../../../scripts/covers-lib";
 import { findEndings, type Ongoing } from "../../../scripts/endings-lib";
 import { fetchListing, INTERFORUM } from "../../../scripts/interforum-lib";
 import { detailsOf, findReleases, toFetch, type Known } from "../../../scripts/releases-lib";
+import { findSeries, type Title } from "../../../scripts/series-lib";
 
-/** Appelée par pg_cron : cherche les nouveaux tomes à la BnF, complète les fiches, trouve les couvertures manquantes, lit les dates et les prix du Québec et repère les séries terminées. Sans danger si on l'appelle à la main. */
+/** Appelée par pg_cron : cherche les nouveaux tomes à la BnF, complète les fiches, trouve les couvertures manquantes, lit les dates et les prix du Québec repère les séries terminées et complète leur fiche. Sans danger si on l'appelle à la main. */
 declare const Deno: { env: { get(name: string): string | undefined }; serve(handler: () => Promise<Response>): void };
 
 const chunks = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
@@ -27,7 +28,7 @@ async function releases(): Promise<number> {
 }
 
 async function details(): Promise<number> {
-  const isbns = await rpc<string[]>("claim_isbns", { wanted: 45 });
+  const isbns = await rpc<string[]>("claim_isbns", { wanted: 60 });
   const items = (await Promise.all(chunks(isbns, 15).map(async (c) => detailsOf(await fetchByIsbn(c), c)))).flat();
   return items.length ? rpc<number>("save_details", { items }) : 0;
 }
@@ -48,6 +49,17 @@ async function endings(): Promise<number> {
   }
 }
 
+async function series(): Promise<number> {
+  const titles = await rpc<Title[]>("claim_series", {}); // une fois par semaine
+  try {
+    const items = await findSeries(titles);
+    return items.length ? await rpc<number>("save_series", { items }) : 0;
+  } catch (e) {
+    await rpc("retry_series", {});
+    throw e;
+  }
+}
+
 async function quebec(): Promise<number> {
   const page = await rpc<number | null>("claim_listing", {});
   if (!page) return 0; // une page aux deux heures
@@ -57,11 +69,11 @@ async function quebec(): Promise<number> {
 }
 
 Deno.serve(async () => {
-  const results = await Promise.allSettled([releases(), details(), covers(), endings(), quebec()]);
+  const results = await Promise.allSettled([releases(), details(), covers(), endings(), quebec(), series()]);
   for (const r of results) if (r.status === "rejected") console.error(r.reason);
   const value = (r: PromiseSettledResult<number>) => (r.status === "fulfilled" ? r.value : "échec");
-  const [tomes, fiches, couvertures, fins, quebecois] = results.map(value);
-  const body = { tomes, fiches, couvertures, fins, quebecois };
+  const [tomes, fiches, couvertures, fins, quebecois, series_completees] = results.map(value);
+  const body = { tomes, fiches, couvertures, fins, quebecois, series_completees };
   console.log(JSON.stringify(body));
   return Response.json(body, { status: results.every((r) => r.status === "fulfilled") ? 200 : 502 });
 });

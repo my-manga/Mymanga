@@ -20,16 +20,17 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
   const { supabase } = await requireUser();
   const { voir } = await searchParams;
   const latest = { ascending: false, nullsFirst: false };
-  const [{ data, error }, loans, wants, covers] = await Promise.all([
+  const [{ data, error }, loans, wishes, wants, covers] = await Promise.all([
     supabase.from("my_shelf").select("*").order("title").order("edition_id"),
     supabase.from("my_loans").select("copy_id", { count: "exact", head: true }),
+    supabase.from("my_wishes").select("volume_id", { count: "exact", head: true }),
     supabase.from("my_wants").select("edition_id, title, volume_id, number, label").eq("started", true).order("missing").order("title").order("edition_id").limit(12),
     // La couverture du dernier tome possédé, sinon celle du dernier tome paru.
     supabase.from("edition").select("id, follow!inner(edition_id), cover:volume(id, number), mine:volume(id, number, copy!inner(id))")
       .order("number", { referencedTable: "cover", ...latest }).limit(3, { referencedTable: "cover" })
       .order("number", { referencedTable: "mine", ...latest }).limit(3, { referencedTable: "mine" }),
   ]);
-  const failed = error ?? loans.error ?? wants.error ?? covers.error;
+  const failed = error ?? loans.error ?? wishes.error ?? wants.error ?? covers.error;
   if (failed) throw failed;
   const shelves = data as ShelfRow[];
   const best = new Map((covers.data as unknown as Best[]).map((e) => [e.id, e.mine.length ? e.mine : e.cover]));
@@ -53,10 +54,11 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
         ) : (
           <>
             <p className="mt-1 text-lg text-soft">Tu as {plural(owned, "tome")}. Il t&apos;en manque {missing} sur {plural(shelves.length, "série")}.</p>
-            {(unread > 0 || loans.count! > 0) && <nav aria-label="Mes listes" className="mt-4 flex flex-wrap gap-2">
+            <nav aria-label="Mes listes" className="mt-4 flex flex-wrap gap-2">
               {unread > 0 && <Link className="button-quiet" href="/lecture">À lire ({unread})</Link>}
+              <Link className="button-quiet" href="/envies">Mes envies{wishes.count! > 0 && ` (${wishes.count})`}</Link>
               {loans.count! > 0 && <Link className="button-quiet" href="/prets">Prêtés ({loans.count})</Link>}
-            </nav>}
+            </nav>
 
             {wants.data!.length > 0 && (
               <section className="mt-8">
