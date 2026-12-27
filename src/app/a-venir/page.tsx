@@ -47,7 +47,7 @@ export default async function ComingPage() {
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-3xl space-y-10 px-4 pb-16">
+      <main id="contenu" className="mx-auto max-w-3xl space-y-10 px-4 pb-16">
         <div>
           <h1 className="title">À venir au Québec</h1>
           <p className="mt-1 text-soft">Les dates affichées en librairie sont les plus sûres. Quand tu en vois une, note-la ici. Si deux personnes notent la même, tout le monde la voit.</p>

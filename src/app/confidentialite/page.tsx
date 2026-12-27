@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Confidentialité" };
 export default function PrivacyPage() {
   const contact = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-4 py-12 text-lg [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-1">
+    <main id="contenu" className="mx-auto max-w-2xl space-y-6 px-4 py-12 text-lg [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mb-1">
       <h1 className="title">Confidentialité</h1>
       <section><h2>Ce qu&apos;on garde</h2><p>Ton courriel, les séries que tu suis, tes tomes, tes lectures, tes prêts, les dates que tu notes, les séries que tu demandes, les codes-barres que tu associes et ton choix pour les alertes. On compte aussi les codes-barres inconnus, sans noter qui les a scannés. Une date de sortie notée par deux personnes s&apos;affiche pour tous, sans leur nom.</p></section>
       <section><h2>Pourquoi</h2><p>Pour te connecter, afficher ta collection et t&apos;écrire si tu actives les alertes. Tes données ne sont pas vendues et l&apos;app n&apos;utilise aucun outil publicitaire ni de mesure d&apos;audience.</p></section>

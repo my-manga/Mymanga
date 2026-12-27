@@ -113,8 +113,10 @@ export function matchVolumes(title: string, numbers: number[], records: BnfRecor
   return { isbns, details };
 }
 
-export async function fetchRecords(title: string): Promise<BnfRecord[]> {
-  const query = `bib.title all "${searchKey(title)}" and bib.doctype any "a"`;
+export const fetchRecords = (title: string) => search(`bib.title all "${searchKey(title)}" and bib.doctype any "a"`);
+export const fetchByIsbn = (isbns: string[]) => search(isbns.map((i) => `bib.isbn adj "${i}"`).join(" or "));
+
+async function search(query: string): Promise<BnfRecord[]> {
   const out: BnfRecord[] = [];
   for (let start = 1; start <= MAX_RECORDS; start += PAGE) {
     const url = new URL("https://catalogue.bnf.fr/api/SRU");

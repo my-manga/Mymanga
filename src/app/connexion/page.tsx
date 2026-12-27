@@ -7,14 +7,14 @@ import { createClient } from "@/lib/supabase/server";
 import { LinkSession } from "./link-session";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Connexion" };
+export const metadata: Metadata = { title: "Connexion", robots: { index: false } };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ lien?: string | string[] }> }) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data) redirect("/collection");
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-8 px-4 py-10">
+    <main id="contenu" className="mx-auto flex min-h-[80dvh] max-w-xl flex-col justify-center gap-8 px-4 py-10">
       <p className="font-display text-2xl font-extrabold tracking-tight">My<span className="ml-px rounded-sm bg-next px-1 text-paper">Manga</span></p>
       <div aria-hidden className="grid grid-cols-5 gap-2 sm:gap-3">
         {["Samouraï", "Volley", "Pirates", "Sorcières", "Détective"].map((t, i) => <Cover key={t} className={i === 3 ? "ghost" : ""} title={t} number={i + 1} />)}
@@ -26,7 +26,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <LinkSession expired={(await searchParams).lien === "expire"} />
       <ForgetOffline />
       <LoginForm />
-      <Link className="underline" href="/confidentialite">Confidentialité</Link>
+      <Link className="button-quiet" href="/catalogue">Parcourir le catalogue sans compte</Link>
     </main>
   );
 }

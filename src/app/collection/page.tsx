@@ -43,7 +43,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-6xl px-4 pb-16">
+      <main id="contenu" className="mx-auto max-w-6xl px-4 pb-16">
         <h1 className="title">Ma collection</h1>
         {shelves.length === 0 ? (
           <div className="mt-4 max-w-lg space-y-5">

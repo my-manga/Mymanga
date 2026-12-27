@@ -18,7 +18,7 @@ export default async function ShoppingPage() {
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
+      <main id="contenu" className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
         <div>
           <h1 className="title">À acheter</h1>
           <p className="mt-2 text-lg">{list.length ? "Le prochain tome qui te manque dans chaque série. Les plus proches d'être complètes sont en haut." : "Il ne te manque aucun tome paru dans les séries que tu suis."}</p>

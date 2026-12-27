@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { toggleRead } from "@/app/actions";
+import { markAllRead, toggleRead } from "@/app/actions";
 import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { requireUser } from "@/lib/supabase/server";
@@ -20,11 +20,21 @@ export default async function ReadingPage() {
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-3xl space-y-8 px-4 pb-16">
+      <main id="contenu" className="mx-auto max-w-3xl space-y-8 px-4 pb-16">
         <div>
           <h1 className="title">À lire</h1>
           <p className="mt-2 text-lg">{total === 0 ? "Tu as lu tous les tomes de ta collection." : `${total === 1 ? "Un tome t'attend" : `${total} tomes t'attendent`} dans ta collection.`}</p>
         </div>
+        {total > 20 && (
+          <details className="rounded-2xl bg-sheet px-5 py-3">
+            <summary className="min-h-11 cursor-pointer content-center font-bold">J&apos;ai déjà lu toute ma collection</summary>
+            <form action={markAllRead} className="space-y-3 pb-2">
+              <p>Les {total} tomes seront marqués comme lus. Tu pourras ensuite remettre « à lire » ceux qui t&apos;attendent vraiment, à partir de chaque série.</p>
+              <label className="flex min-h-11 items-center gap-3"><input className="size-5 accent-next" type="checkbox" name="confirm" required />Je confirme</label>
+              <button className="button">Tout marquer comme lu</button>
+            </form>
+          </details>
+        )}
         {groups.map(([name, rows]) => rows.length > 0 && (
           <section key={name}>
             <h2 className="subtitle">{name}</h2>
@@ -37,12 +47,18 @@ export default async function ReadingPage() {
                     {r.edition_name !== "Simple" && <p className="text-soft">Édition {r.edition_name}</p>}
                     <p>Prochain : {r.label ?? `tome ${r.number}`}{r.unread > 1 && `, ${r.unread} à lire`}</p>
                   </div>
+                  <div className="flex shrink-0 flex-col gap-2">
                   <form action={toggleRead}>
                     <input type="hidden" name="edition" value={r.edition_id} />
                     <input type="hidden" name="volume" value={r.volume_id} />
                     <input type="hidden" name="read" value="0" />
-                    <button className="button shrink-0">Lu<span className="sr-only"> : {r.title}, {r.label ?? `tome ${r.number}`}</span></button>
+                    <button className="button w-full">Lu<span className="sr-only"> : {r.title}, {r.label ?? `tome ${r.number}`}</span></button>
                   </form>
+                  {r.unread > 1 && <form action={markAllRead}>
+                    <input type="hidden" name="edition" value={r.edition_id} />
+                    <button className="button-quiet">Tout lu<span className="sr-only"> : {r.title}</span></button>
+                  </form>}
+                  </div>
                 </li>
               ))}
             </ul>

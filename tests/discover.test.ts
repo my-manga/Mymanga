@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseRecords, type BnfRecord } from "../scripts/bnf-lib";
+import { buildEdition, parsePicks } from "../scripts/editions-lib";
 import { discover, discoverEditions, publisherName } from "../scripts/discover-lib";
 
 let n = 0;
@@ -58,5 +59,27 @@ describe("découverte d'une série à la BnF", () => {
     const { records } = parseRecords("<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData/></record></records></searchRetrieveResponse>");
     expect(records).toMatchObject([{ isbns: [], number: null }]);
     expect(discover("Bleach", records).ok).toBe(false);
+  });
+});
+
+describe("éditions choisies à la main", () => {
+  const row = { "Série": "Berserk", "Éditeur": "Glénat", "Édition": "", "Tomes": "3" };
+  const code = "9782344062814", other = "9782344065662";
+
+  it("arrête tout sur un ISBN mal recopié", () => {
+    expect([...parsePicks(`4:${code}`)]).toEqual([[4, code]]);
+    expect(() => parsePicks("4:9782344062815")).toThrow(/illisible/);
+    expect(() => parsePicks(code)).toThrow(/illisible/);
+  });
+
+  it("complète une édition sans perdre ses tomes", () => {
+    const had = [{ ...row, Tome: "1", ISBN: other, "Année": "2004" }];
+    const lines = buildEdition({ ...row, ISBN: `3:${code}` }, [], [rec("A", 3, { isbns: [code], year: 2026 })], had);
+    expect(lines.map((l) => [l.Tome, l.ISBN, l["Année"]])).toEqual([["1", other, "2004"], ["3", code, "2026"]]);
+  });
+
+  it("refait l'édition à partir de ses ensembles, le choix manuel l'emporte", () => {
+    const lines = buildEdition({ ...row, "Ensembles BnF": "A", ISBN: `2:${code}` }, [rec("A", 1, { isbns: ["a"] }), rec("A", 2, { isbns: ["b"] }), rec("A", 9, { isbns: ["c"] })], [], []);
+    expect(lines.map((l) => [l.Tome, l.ISBN])).toEqual([["1", "a"], ["2", code]]);
   });
 });

@@ -31,13 +31,15 @@ npm run import -- --series import/series.csv --tomes import/tomes.csv --user ton
 - Date au mois près : écris `2024-12`, pas `2024-12-01`.
 
 ## Le catalogue de départ
-`catalogue/` contient plus de 400 séries, avec l'éditeur, le nombre de tomes et les ISBN tirés du catalogue de la BnF :
+`catalogue/` contient près de 600 éditions, avec l'éditeur, le nombre de tomes et les ISBN tirés du catalogue de la BnF :
 
 ```bash
 npm run import -- --series catalogue/series.csv --isbn catalogue/isbn.csv
 ```
 
 Pour en ajouter ou trouver les nouveaux tomes, écris les titres dans `catalogue/candidats.csv`, puis lance `npm run discover` (une quinzaine de minutes). Si la BnF range la série sous un autre nom, mets-le dans « Titre BnF ». Une série n'est acceptée que si la BnF connaît au moins 85 % de ses tomes chez un éditeur de mangas. Sinon, le rapport explique le refus.
+
+Quand la BnF range mal une édition (plusieurs éditions sous un même titre, tome classé ailleurs), décris-la dans `catalogue/editions.csv` avec ses ensembles ou ses ISBN, puis lance `npm run editions` (moins d'une minute).
 
 L'édition courante s'appelle « Simple » (colonne vide). Les autres portent leur année et leur format, comme « de 2017, 22 cm ». Relis toujours les ajouts avant de les publier : la BnF range parfois un roman ou une BD sous le même titre. Les cas déjà vus sont dans `scripts/discover.ts`.
 

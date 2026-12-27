@@ -20,7 +20,7 @@ async function loadDetector() {
 
 export function Camera({ onIsbn }: { onIsbn: (isbn: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [message, setMessage] = useState("Démarrage de la caméra");
+  const [message, setMessage] = useState("Autorise la caméra si le navigateur le demande. Sans caméra, entre l'ISBN plus bas.");
 
   useEffect(() => {
     let stopped = false;

@@ -14,7 +14,7 @@ async function stop(form: FormData) {
 export default async function UnsubscribePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { jeton, fait } = await searchParams;
   return (
-    <main className="mx-auto max-w-lg space-y-4 px-4 py-20">
+    <main id="contenu" className="mx-auto max-w-lg space-y-4 px-4 py-20">
       <h1 className="subtitle text-2xl">{fait ? "Les alertes sont arrêtées" : "Arrêter les alertes"}</h1>
       {fait ? <p>Tu peux les réactiver en tout temps dans ton compte.</p>
         : typeof jeton === "string" ? (

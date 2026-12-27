@@ -93,6 +93,15 @@ export async function toggleRead(form: FormData) {
   revalidatePath("/lecture");
 }
 
+/** Une série si « edition » est donnée, sinon toute la collection. */
+export async function markAllRead(form: FormData) {
+  const { supabase } = await requireUser();
+  if (!form.get("edition") && form.get("confirm") !== "on") redirect("/lecture");
+  const { error } = await supabase.rpc("mark_read", form.get("edition") ? { items: [{ edition: idOf(form, "edition") }] } : {});
+  if (error) throw error;
+  revalidatePath("/lecture");
+}
+
 export async function lend(_: FormState, form: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   const volume_id = idOf(form, "volume");

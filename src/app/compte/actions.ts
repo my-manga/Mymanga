@@ -37,6 +37,10 @@ export async function importCollection(_: ImportState, form: FormData): Promise<
   const { items, problems } = matchEditions(parsed.entries, catalogue);
   const { data: added, error } = await supabase.rpc("import_owned", { items });
   if (error) throw error;
+  if (form.get("read") === "on") {
+    const { error } = await supabase.rpc("mark_read", { items });
+    if (error) throw error;
+  }
   return { message: !added ? "Rien à ajouter : tu avais déjà ces tomes." : added === 1 ? "1 tome ajouté." : `${added} tomes ajoutés.`, problems: [...parsed.problems, ...problems] };
 }
 
