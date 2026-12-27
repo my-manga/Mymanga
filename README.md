@@ -41,7 +41,7 @@ Pour en ajouter ou trouver les nouveaux tomes, écris les titres dans `catalogue
 
 Quand la BnF range mal une édition (plusieurs éditions sous un même titre, tome classé ailleurs), décris-la dans `catalogue/editions.csv` avec ses ensembles ou ses ISBN, puis lance `npm run editions` (moins d'une minute).
 
-L'édition courante s'appelle « Simple » (colonne vide). Les autres portent leur année et leur format, comme « de 2017, 22 cm ». Relis toujours les ajouts avant de les publier : la BnF range parfois un roman ou une BD sous le même titre. Les cas déjà vus sont dans `scripts/discover.ts`.
+L'édition courante s'appelle « Simple » (colonne vide). Les autres portent leur année et leur format, comme « de 2017 ». Relis toujours les ajouts avant de les publier : la BnF range parfois un roman ou une BD sous le même titre. Les cas déjà vus sont dans `scripts/discover.ts`.
 
 La BnF a souvent quelques tomes de retard sur les séries en cours. Corrige alors le nombre dans `series.csv` : l'outil ne le baisse jamais.
 
@@ -51,6 +51,9 @@ La fonction Supabase `catalogue` cherche chaque jour à la BnF les prochains tom
 - Règles : `scripts/releases-lib.ts` et `scripts/covers-lib.ts`. Les couvertures absentes de la BnF viennent d'[Inventaire](https://wiki.inventaire.io/wiki/API) : on garde l'adresse de l'image et un lien vers eux, et le CDN évite de les solliciter à chaque visite. Après un changement, `npm run function` refait `supabase/functions/catalogue/index.js`, à déployer avec `deno.json`, sans vérification de jeton : la fonction n'accepte aucune donnée et la base limite chaque série à une recherche par 20 heures.
 - Horaire : `supabase/planification.sql`, à exécuter une fois dans l'éditeur SQL du projet.
 - Suivi : les journaux de la fonction donnent le nombre de tomes ajoutés à chaque passage.
+
+## Dates et prix du Québec
+`npm run librairie -- import/fichier.csv` charge le fichier remis par leslibraires.ca : une colonne ISBN, puis la date de parution, le prix, ou les deux. Relançable : la dernière valeur remplace l'ancienne. Leurs conditions interdisent d'extraire ces données du site sans leur accord.
 
 ## Compléter les ISBN
 ```bash

@@ -1,3 +1,4 @@
+import { formatPrice } from "@/components/offer";
 import { affiliateId, AMAZON_DISCLOSURE, amazonTag, DISCLOSURE, shops, titleSearch, type Shop } from "@/lib/buy";
 
 const link = "inline-flex min-h-11 items-center font-bold underline underline-offset-4";
@@ -15,7 +16,12 @@ export function ShopLinks({ links, primary = false }: { links: Shop[]; primary?:
   );
 }
 
-export const Buy = ({ isbn, primary }: { isbn: string; primary?: boolean }) => <ShopLinks links={shops(isbn)} primary={primary} />;
+export const Buy = ({ isbn, primary, cents }: { isbn: string; primary?: boolean; cents?: number | null }) => (
+  <>
+    {cents && <p><strong>{formatPrice(cents)}</strong> sur leslibraires.ca, avant taxes</p>}
+    <ShopLinks links={shops(isbn)} primary={primary} />
+  </>
+);
 
 /** Quand l'ISBN manque : on le dit, parce qu'une recherche par titre peut montrer une autre édition. */
 export function BuyByTitle({ name }: { name: string }) {
