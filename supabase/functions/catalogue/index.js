@@ -185,6 +185,38 @@ async function findEndings(editions) {
   return endedEditions(editions, (await res.json()).results.bindings);
 }
 
+// scripts/interforum-lib.ts
+var INTERFORUM = "https://interforumcanada.com";
+var MONTHS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+function dayOf(text) {
+  const m = /^(\d{1,2})(?:er)? (\p{L}+) (\d{4})$/u.exec(text.trim());
+  const month = m ? MONTHS.indexOf(searchKey(m[2])) + 1 : 0;
+  if (!m || !month) return null;
+  const day = `${m[3]}-${String(month).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const date = /* @__PURE__ */ new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day) ? day : null;
+}
+function parseListing(html) {
+  return html.split(/<li class="product /).slice(1).flatMap((block) => {
+    const isbn = toIsbn13(/data-product_sku="([^"]*)"/.exec(block)?.[1] ?? "");
+    const day = dayOf(/class="bold-date">([^<]*)</.exec(block)?.[1] ?? "");
+    const cents = Math.round(Number(/<bdi>.*?<\/span>\s*([\d.]+)\s*<\/bdi>/s.exec(block)?.[1] ?? 0) * 100);
+    const price = cents >= 100 && cents <= 5e4 ? cents : null;
+    return isbn && (day || price) ? [{ isbn, day, price }] : [];
+  });
+}
+async function fetchListing(page) {
+  const res = await fetch(`${INTERFORUM}/livre-categorie/manga/${page > 1 ? `page/${page}/` : ""}`, {
+    headers: { "user-agent": "catalogue-manga/1.0" },
+    signal: AbortSignal.timeout(25e3)
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Interforum : ${res.status}`);
+  const html = await res.text(), items = parseListing(html);
+  if (items.length === 0) throw new Error(`Interforum : page ${page} illisible`);
+  return items;
+}
+
 // scripts/discover-lib.ts
 var PUBLISHERS = [
   [/^glenat( manga| bd)?$/, "Glénat"],
@@ -293,12 +325,19 @@ async function endings() {
     throw e;
   }
 }
+async function quebec() {
+  const page = await rpc("claim_listing", {});
+  if (!page) return 0;
+  const items = await fetchListing(page);
+  if (!items) return rpc("restart_listing", {}).then(() => 0);
+  return (await rpc("save_retail", { partner: "Interforum Canada", site: INTERFORUM, items, shop_links: false })).dates;
+}
 Deno.serve(async () => {
-  const results = await Promise.allSettled([releases(), details(), covers(), endings()]);
+  const results = await Promise.allSettled([releases(), details(), covers(), endings(), quebec()]);
   for (const r of results) if (r.status === "rejected") console.error(r.reason);
   const value = (r) => r.status === "fulfilled" ? r.value : "échec";
-  const [tomes, fiches, couvertures, fins] = results.map(value);
-  const body = { tomes, fiches, couvertures, fins };
+  const [tomes, fiches, couvertures, fins, quebecois] = results.map(value);
+  const body = { tomes, fiches, couvertures, fins, quebecois };
   console.log(JSON.stringify(body));
   return Response.json(body, { status: results.every((r) => r.status === "fulfilled") ? 200 : 502 });
 });

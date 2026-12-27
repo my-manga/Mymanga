@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "À acheter" };
 
-type Want = { edition_id: number; title: string; edition_name: string; volume_id: number; number: number | null; label: string | null; isbn13: string | null; missing: number; price_cents: number | null };
+type Want = { edition_id: number; title: string; edition_name: string; volume_id: number; number: number | null; label: string | null; isbn13: string | null; missing: number; price_cents: number | null; price_from: string | null };
 
 export default async function ShoppingPage() {
   const { supabase } = await requireUser();
@@ -36,7 +36,7 @@ export default async function ShoppingPage() {
               <h2 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/tome/${r.volume_id}`}>{r.title}, {r.label ?? `tome ${r.number}`}</Link></h2>
               {r.edition_name !== "Simple" && <p className="text-soft">Édition {r.edition_name}</p>}
               <p>{r.missing === 1 ? "C'est le dernier qui te manque" : `Il t'en manque ${r.missing}`}</p>
-              {r.isbn13 ? <Buy isbn={r.isbn13} cents={r.price_cents} /> : <BuyByTitle name={`${r.title} ${r.label ?? `tome ${r.number}`}`} />}
+              {r.isbn13 ? <Buy isbn={r.isbn13} cents={r.price_cents} from={r.price_from} /> : <BuyByTitle name={`${r.title} ${r.label ?? `tome ${r.number}`}`} />}
               </div>
             </li>
           ))}
