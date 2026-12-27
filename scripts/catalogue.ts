@@ -7,9 +7,17 @@ import { connect } from "./db";
 const MAIN = "https://raw.githubusercontent.com/my-manga/Mymanga/main/catalogue/";
 const { values } = parseArgs({ options: { local: { type: "boolean" } } });
 
+const get = (file: string) => fetch(MAIN + file, { signal: AbortSignal.timeout(30_000) });
+
 const read: ReadCatalogue = async (file) => {
   if (values.local) return readFileSync(`catalogue/${file}`, "utf8");
-  const res = await fetch(MAIN + file, { signal: AbortSignal.timeout(30_000) });
+  let res = await get(file);
+  for (let i = 1; i <= 3 && res.status >= 500; i++) { // panne passagère de GitHub
+    await new Promise((done) => setTimeout(done, i * 2000));
+    res = await get(file);
+  }
+  // Les versions sont un ajout : sans elles, les tomes et les ISBN se chargent quand même.
+  if (res.status === 404 && file === "versions.csv") return "Série,Éditeur,Tome,Version,Genre\n";
   if (!res.ok) throw new Error(`Catalogue introuvable sur GitHub (${res.status}).`);
   return res.text();
 };
