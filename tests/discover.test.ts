@@ -40,6 +40,14 @@ describe("découverte d'une série à la BnF", () => {
     expect(discover("Bleach", [...set("A", 1, 15), ...loose(16, 22)])).toMatchObject({ ok: true, count: 22, found: 22 });
     expect(discover("Bleach", [...set("A", 1, 1), ...loose(1, 25)])).toMatchObject({ ok: true, count: 25, found: 25 });
   });
+  it("accepte un tome récent noté à un centimètre près, au même prix seulement", () => {
+    const next = (over: Partial<BnfRecord>) => discover("Bleach", [...set("A", 1, 20), rec(null, 21, { height: "19 cm", ...over })]);
+    expect(next({ price: 7.2 })).toMatchObject({ ok: true, count: 21, found: 21 });
+    expect(next({ price: 10.75 })).toMatchObject({ ok: true, count: 20 });
+    expect(next({ price: null })).toMatchObject({ ok: true, count: 20 });
+    expect(next({ height: "21 cm" })).toMatchObject({ ok: true, count: 20 });
+    expect(publisherName("omake manga")).toBe("Omake Books");
+  });
   it("lit le titre d'un tome récent, pas celui de sa collection", () => {
     const field = (tag: string, subs: Record<string, string>) => `<datafield tag="${tag}">${Object.entries(subs).map(([c, v]) => `<subfield code="${c}">${v}</subfield>`).join("")}</datafield>`;
     const xml = (fields: string) => `<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData><record>${fields}</record></recordData></record></records></searchRetrieveResponse>`;

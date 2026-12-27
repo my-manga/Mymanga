@@ -103,7 +103,9 @@ export function matchVolumes(title: string, numbers: number[], records: BnfRecor
   for (const r of usable) {
     if (r.setId || r.number === null || !wanted.has(r.number) || covered.has(r.number)) continue;
     const samePrice = price !== undefined && r.price !== null && Math.abs(r.price - price) <= price * 0.35;
-    if (publishers.has(house(r.publisher)) && (r.height ? heights.has(r.height) && (r.price === null || samePrice) : samePrice)) extra.set(r.number, [...(extra.get(r.number) ?? []), r]);
+    // La BnF arrondit parfois le format d'un tome récent au centimètre voisin : on l'accepte si le prix est presque identique.
+    const nearHeight = [...heights].some((h) => Math.abs(parseInt(h) - parseInt(r.height)) === 1) && price !== undefined && r.price !== null && Math.abs(r.price - price) <= price * 0.1;
+    if (publishers.has(house(r.publisher)) && (r.height ? (heights.has(r.height) && (r.price === null || samePrice)) || nearHeight : samePrice)) extra.set(r.number, [...(extra.get(r.number) ?? []), r]);
   }
   for (const rs of extra.values()) if (new Set(rs.flatMap((r) => r.isbns)).size === 1) put(rs[0]!);
   conflicts.forEach((i) => isbns.delete(i));
