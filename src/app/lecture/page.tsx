@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { toggleRead } from "@/app/actions";
+import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -21,16 +22,17 @@ export default async function ReadingPage() {
       <Header />
       <main className="mx-auto max-w-3xl space-y-8 px-4 pb-16">
         <div>
-          <h1 className="font-display text-3xl">À lire</h1>
+          <h1 className="title">À lire</h1>
           <p className="mt-2 text-lg">{total === 0 ? "Tu as lu tous les tomes de ta collection." : `${total === 1 ? "Un tome t'attend" : `${total} tomes t'attendent`} dans ta collection.`}</p>
         </div>
         {groups.map(([name, rows]) => rows.length > 0 && (
           <section key={name}>
-            <h2 className="text-xl font-bold">{name}</h2>
-            <ul className="mt-2 divide-y-2 divide-ink/15">
+            <h2 className="subtitle">{name}</h2>
+            <ul className="rows">
               {rows.map((r) => (
-                <li key={r.edition_id} className="flex items-center justify-between gap-4 py-3">
-                  <div>
+                <li key={r.edition_id} className="row">
+                  <Cover volume={r.volume_id} title={r.title} number={r.number} />
+                  <div className="min-w-0 flex-1">
                     <h3 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/edition/${r.edition_id}?vue=lecture`}>{r.title}</Link></h3>
                     {r.edition_name !== "Simple" && <p className="text-soft">Édition {r.edition_name}</p>}
                     <p>Prochain : {r.label ?? `tome ${r.number}`}{r.unread > 1 && `, ${r.unread} à lire`}</p>

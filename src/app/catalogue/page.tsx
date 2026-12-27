@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { followEdition, requestSeries } from "@/app/actions";
+import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { requireUser } from "@/lib/supabase/server";
 import { searchKey } from "@/lib/text";
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "Catalogue" };
 const PAGE = 50;
 const MAX = 1000;
 
-type Row = { id: number; name: string; publisher: { name: string }; series: { title: string }; volume: { count: number }[]; follow: { edition_id: number }[] };
+type Row = { id: number; name: string; publisher: { name: string }; series: { title: string }; volume: { count: number }[]; cover: { id: number; number: number | null }[]; follow: { edition_id: number }[] };
 
 export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; n?: string | string[]; demande?: string | string[] }> }) {
   const { supabase } = await requireUser();
@@ -20,7 +21,8 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   // searchKey ne garde que lettres, chiffres et espaces : aucun joker ILIKE ne passe.
   // Chaque mot doit être présent, pas forcément à la suite : « kaiju 8 » trouve « Kaiju n° 8 ».
   let search = supabase.from("edition")
-    .select("id, name, publisher(name), series!inner(title, search_key), volume(count), follow(edition_id)")
+    .select("id, name, publisher(name), series!inner(title, search_key), volume(count), cover:volume(id, number), follow(edition_id)")
+    .order("number", { referencedTable: "cover", ascending: false, nullsFirst: false }).limit(3, { referencedTable: "cover" })
     .order("series(title)").order("id").limit(limit + 1);
   for (const word of searchKey(query).split(" ").filter(Boolean).slice(0, 8)) {
     search = search.ilike("series.search_key", `%${word}%`);
@@ -33,7 +35,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
     <>
       <Header />
       <main className="mx-auto max-w-3xl px-4 pb-16">
-        <h1 className="font-display text-3xl">Catalogue</h1>
+        <h1 className="title">Catalogue</h1>
         <Form action="/catalogue" className="mt-5 flex gap-2">
           <label className="sr-only" htmlFor="q">Titre de la série</label>
           <input className="field" id="q" name="q" type="search" defaultValue={query} placeholder="Titre de la série" />
@@ -46,14 +48,15 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
               <input type="hidden" name="title" value={query} />
               <button className="button-quiet">Demander « {query} »</button>
             </form>)}
-        <ul className="mt-6 divide-y-2 divide-ink/15">
+        <ul className="rows mt-6">
           {rows.slice(0, limit).map((e) => (
-            <li key={e.id} className="flex items-center justify-between gap-4 py-3">
-              <div>
+            <li key={e.id} className="row">
+              <Cover volume={e.cover.map((v) => v.id)} title={e.series.title} />
+              <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-bold">{e.series.title}</h2>
                 <p className="text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}, {e.volume[0]?.count ?? 0} tomes</p>
               </div>
-              {e.follow.length ? <Link className="button-quiet shrink-0" href={`/edition/${e.id}`}>Voir mes tomes</Link> : (
+              {e.follow.length ? <Link className="button-quiet shrink-0" href={`/edition/${e.id}`}>Mes tomes</Link> : (
                 <form action={followEdition}>
                   <input type="hidden" name="edition" value={e.id} />
                   <button className="button shrink-0">Suivre<span className="sr-only"> {e.series.title}</span></button>
