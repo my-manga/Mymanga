@@ -116,20 +116,38 @@ export async function giveBack(form: FormData) {
   revalidatePath("/prets");
 }
 
+const BAD_DATE = "Entre une date complète, d'ici trois ans.";
+const validRelease = (day: string) => {
+  const time = Date.parse(`${day}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && time >= Date.UTC(1980, 0) && time < Date.now() + 3 * 365 * 86_400_000;
+};
+
 /** Une date vide ou « Effacer » enlève la note. */
 export async function noteRelease(_: FormState, form: FormData): Promise<FormState> {
   const { supabase, userId } = await requireUser();
   const volume_id = idOf(form, "volume");
   const released_on = form.get("clear") ? "" : String(form.get("date") ?? "");
-  if (released_on) {
-    const time = Date.parse(`${released_on}T00:00:00Z`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(released_on) || !(time >= Date.UTC(1980, 0) && time < Date.now() + 3 * 365 * 86_400_000)) return { error: "Entre une date complète, d'ici trois ans." };
-  }
+  if (released_on && !validRelease(released_on)) return { error: BAD_DATE };
   const { error } = released_on
     ? await supabase.from("release_note").upsert({ user_id: userId, volume_id, released_on }, { onConflict: "user_id,volume_id" })
     : await supabase.from("release_note").delete().eq("user_id", userId).eq("volume_id", volume_id);
   if (error) throw error;
   revalidatePath(`/tome/${volume_id}`);
+  revalidatePath("/a-venir");
+  return {};
+}
+
+/** Date vue en librairie pour un tome pas encore au catalogue : on ajoute le tome, puis la date. */
+export async function noteNextRelease(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  const released_on = String(form.get("date") ?? "");
+  if (!validRelease(released_on)) return { error: BAD_DATE };
+  const { data, error } = await supabase.rpc("add_next_volume", { edition: idOf(form, "edition"), expected: idOf(form, "number") });
+  if (error?.hint === "limite") return { error: "Tu as ajouté beaucoup de tomes ce mois-ci. Réessaie plus tard." };
+  if (error) throw error;
+  const note = await supabase.from("release_note").upsert({ user_id: userId, volume_id: data, released_on }, { onConflict: "user_id,volume_id" });
+  if (note.error) throw note.error;
+  revalidatePath("/a-venir");
   return {};
 }
 

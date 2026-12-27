@@ -30,11 +30,11 @@ try {
         if (isbns.size) save.push(async () => {
           // Un ISBN déjà saisi à la main n'est jamais remplacé.
           await db.query(
-            `insert into volume_isbn (isbn13, volume_id, source_id, published_year, list_price_eur)
-             select x.isbn, v.id, $4, x.year, x.price from unnest($1::text[], $2::numeric[], $5::int[], $6::numeric[]) as x(isbn, number, year, price)
+            `insert into volume_isbn (isbn13, volume_id, source_id, published_year, list_price_eur, listed_on)
+             select x.isbn, v.id, $4, x.year, x.price, x.listed from unnest($1::text[], $2::numeric[], $5::int[], $6::numeric[], $7::date[]) as x(isbn, number, year, price, listed)
              join volume v on v.edition_id = $3 and v.number = x.number
-             on conflict (isbn13) do update set published_year = excluded.published_year, list_price_eur = excluded.list_price_eur`,
-            [[...isbns.keys()], [...isbns.values()], edition.id, source, [...isbns.keys()].map((i) => details.get(i)!.year), [...isbns.keys()].map((i) => details.get(i)!.price)]);
+             on conflict (isbn13) do update set published_year = excluded.published_year, list_price_eur = excluded.list_price_eur, listed_on = excluded.listed_on`,
+            [[...isbns.keys()], [...isbns.values()], edition.id, source, [...isbns.keys()].map((i) => details.get(i)!.year), [...isbns.keys()].map((i) => details.get(i)!.price), [...isbns.keys()].map((i) => details.get(i)!.listed)]);
         });
       } catch (err) {
         report.push({ Série: edition.title, Trouvés: "échec", Remarque: (err as Error).message });

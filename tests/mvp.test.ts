@@ -43,7 +43,7 @@ describe("CSV de collection", () => {
 
 describe("ISBN de la BnF", () => {
   const rec = (setId: string | null, number: number | null, isbn: string, more: Partial<BnfRecord> = {}): BnfRecord =>
-    ({ setId, setTitle: "Naruto", number, isbns: [isbn], publisher: "kana", price: 6.85, height: "18 cm", year: 2010, french: true, ...more });
+    ({ setId, setTitle: "Naruto", number, isbns: [isbn], publisher: "kana", price: 6.85, height: "18 cm", year: 2010, listed: null, french: true, ...more });
   const main = range(1, 6).map((n) => rec("A", n, `main${n}`));
 
   it("lit les numéros sans confondre les regroupements", () => {

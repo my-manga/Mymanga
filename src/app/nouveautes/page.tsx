@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Cover } from "@/components/cover";
+import { Filters } from "@/components/filters";
+import { Header } from "@/components/header";
+import { formatDay, monthOf } from "@/lib/dates";
+import { requireUser } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Nouveautés" };
+
+type NewVolume = { volume_id: number; title: string; edition_name: string; number: number | null; label: string | null; seen_on: string; local_date: boolean; owned: boolean; followed: boolean };
+const VIEWS = [["", "Toutes"], ["mes-series", "Mes séries"]] as const;
+
+export default async function NewPage({ searchParams }: { searchParams: Promise<{ voir?: string | string[] }> }) {
+  const { supabase } = await requireUser();
+  const view = (await searchParams).voir === "mes-series" ? "mes-series" : "";
+  const query = supabase.from("new_volumes").select("*");
+  const { data, error } = await (view ? query.eq("followed", true) : query).order("seen_on", { ascending: false }).order("title").order("volume_id").limit(300);
+  if (error) throw error;
+  const months = [...Map.groupBy(data as NewVolume[], (v) => monthOf(v.seen_on))];
+
+  return (
+    <>
+      <Header />
+      <main className="mx-auto max-w-6xl px-4 pb-16">
+        <h1 className="title">Nouveautés</h1>
+        <p className="mt-1 max-w-2xl text-soft">Les tomes parus en français depuis six mois, selon leur arrivée à la Bibliothèque nationale de France. Une date d&apos;ici s&apos;affiche quand on la connaît.</p>
+        <Filters label="Filtrer les nouveautés" path="/nouveautes" views={VIEWS} current={view} />
+        {months.length === 0 && <p className="mt-6">{view ? "Rien de nouveau dans tes séries depuis six mois." : "Aucune nouveauté pour l'instant."}</p>}
+        {months.map(([month, volumes], m) => (
+          <section key={month} className="mt-8">
+            <h2 className="subtitle">{month}</h2>
+            <ul className="mt-4 grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 md:grid-cols-5 lg:grid-cols-7">
+              {volumes.map((v, i) => (
+                <li key={v.volume_id}>
+                  <Link className="group block" href={`/tome/${v.volume_id}`}>
+                    <Cover volume={v.volume_id} title={v.title} number={v.number} eager={m === 0 && i < 9} />
+                    <h3 className="mt-2 text-[15px] font-bold leading-snug group-hover:underline">{v.title}</h3>
+                    <p className="text-sm text-soft">{v.label ?? `Tome ${v.number}`}{v.edition_name !== "Simple" && `, édition ${v.edition_name}`}</p>
+                  </Link>
+                  {v.local_date && <p className="text-sm">Ici : {formatDay(v.seen_on)}</p>}
+                  {v.owned ? <p className="text-sm font-bold text-next">Tu l&apos;as</p> : v.followed && <p className="text-sm font-bold text-obi">Il te manque</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </main>
+    </>
+  );
+}
