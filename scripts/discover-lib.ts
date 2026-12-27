@@ -16,7 +16,7 @@ export function publisherName(bnf: string): string | null {
   return PUBLISHERS.find(([re]) => re.test(key))?.[1] ?? null;
 }
 
-export type FoundIsbn = { isbn: string; number: number; year: number | null; price: number | null };
+export type FoundIsbn = { isbn: string; number: number; year: number | null; price: number | null; listed: string | null };
 export type Discovery = { ok: true; publisher: string; count: number; found: number; setIds: string[]; isbns: FoundIsbn[] } | { ok: false; reason: string };
 
 export type Edition = Extract<Discovery, { ok: true }> & { name: string };
@@ -64,7 +64,7 @@ export function discoverEditions(title: string, records: BnfRecord[]): Edition[]
   if (main.ok) editions.push({ ...main, name: "Simple", height: height(main.setIds.flatMap((id) => sets.get(id) ?? [])) });
 
   const others = [...sets].map(([id, rs]) => {
-    const byIsbn = Map.groupBy(rs.flatMap((r) => r.isbns.map((isbn) => ({ isbn, number: r.number!, year: r.year, price: r.price }))), (i) => i.isbn);
+    const byIsbn = Map.groupBy(rs.flatMap((r) => r.isbns.map((isbn) => ({ isbn, number: r.number!, year: r.year, price: r.price, listed: r.listed }))), (i) => i.isbn);
     // Un ISBN sur deux tomes différents est une erreur de notice.
     const isbns = [...byIsbn.values()].filter((xs) => new Set(xs.map((x) => x.number)).size === 1).map((xs) => xs[0]!)
       .sort((a, b) => a.number - b.number || a.isbn.localeCompare(b.isbn));

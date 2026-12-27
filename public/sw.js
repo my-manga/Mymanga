@@ -2,7 +2,7 @@
 const PAGES = "mymanga-pages-1";
 const FILES = "mymanga-fichiers-1";
 const COVERS = "mymanga-couvertures-1";
-const KEEP = /^\/(collection|achats|lecture|prets|sorties|edition\/\d+|tome\/\d+)$/;
+const KEEP = /^\/(collection|achats|lecture|prets|nouveautes|a-venir|edition\/\d+|tome\/\d+)$/;
 const OFFLINE = "/hors-ligne";
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(FILES).then((c) => c.add(OFFLINE)).then(() => self.skipWaiting())));

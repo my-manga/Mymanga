@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Cover } from "@/components/cover";
+import { Filters } from "@/components/filters";
 import { Header } from "@/components/header";
 import { Shelf } from "@/components/shelf";
 import { formatRanges } from "@/lib/ranges";
@@ -79,12 +80,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
 
             <section className="mt-8">
               <h2 className="subtitle">Mes séries</h2>
-              <nav aria-label="Filtrer mes séries" className="mt-3 flex flex-wrap gap-2">
-                {VIEWS.map(([key, name]) => (
-                  <Link key={key} scroll={false} href={key ? `/collection?voir=${key}` : "/collection"} aria-current={view === key ? "true" : undefined}
-                    className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-soft hover:text-ink aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:font-bold aria-[current=true]:text-paper">{name}</Link>
-                ))}
-              </nav>
+              <Filters label="Filtrer mes séries" path="/collection" views={VIEWS} current={view} />
               {shown.length === 0 && <p className="mt-5">{view === "completes" ? "Aucune série complète pour l'instant." : "Rien à compléter : toutes tes séries sont à jour."}</p>}
               <ul className="mt-5 grid grid-cols-3 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-4 lg:grid-cols-6">
                 {shown.map((s, i) => {

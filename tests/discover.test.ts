@@ -4,7 +4,7 @@ import { discover, discoverEditions, publisherName } from "../scripts/discover-l
 
 let n = 0;
 const rec = (setId: string | null, number: number, over: Partial<BnfRecord> = {}): BnfRecord => ({
-  setId, setTitle: "Bleach", number, isbns: [`isbn${n++}`], publisher: "glenat", price: 7, height: "18 cm", year: 2010, french: true, ...over });
+  setId, setTitle: "Bleach", number, isbns: [`isbn${n++}`], publisher: "glenat", price: 7, height: "18 cm", year: 2010, listed: null, french: true, ...over });
 const set = (id: string, from: number, to: number, over = {}) => Array.from({ length: to - from + 1 }, (_, i) => rec(id, from + i, over));
 
 describe("découverte d'une série à la BnF", () => {

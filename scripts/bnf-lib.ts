@@ -4,9 +4,9 @@ import { searchKey } from "../src/lib/text";
 
 export type BnfRecord = {
   setId: string | null; setTitle: string; number: number | null;
-  isbns: string[]; publisher: string; price: number | null; height: string; year: number | null; french: boolean;
+  isbns: string[]; publisher: string; price: number | null; height: string; year: number | null; listed: string | null; french: boolean;
 };
-export type Match = { isbns: Map<string, number>; details: Map<string, { year: number | null; price: number | null }>; note?: string };
+export type Match = { isbns: Map<string, number>; details: Map<string, { year: number | null; price: number | null; listed: string | null }>; note?: string };
 
 const PAGE = 100;
 const MAX_RECORDS = 1500;
@@ -44,6 +44,7 @@ export function parseRecords(xml: string): { total: number; records: BnfRecord[]
         price: price ? Number(`${price[1]}.${price[2] || 0}`) : null,
         height: get("215", "d")[0] ?? "",
         year: Number(/(?:19|20)\d{2}/.exec(get("210", "d")[0] ?? get("214", "d")[0] ?? "")?.[0]) || null,
+        listed: /^(\d{4})(\d{2})(\d{2})/.exec(get("100", "a")[0] ?? "")?.slice(1).join("-") ?? null, // jour d'entrée de la notice
         french: get("101", "a")[0] === "fre",
       };
     }),
@@ -91,7 +92,7 @@ export function matchVolumes(title: string, numbers: number[], records: BnfRecor
   const put = (r: BnfRecord) => r.isbns.forEach((i) => {
     if (isbns.has(i) && isbns.get(i) !== r.number) conflicts.add(i);
     isbns.set(i, r.number!);
-    details.set(i, { year: r.year, price: r.price });
+    details.set(i, { year: r.year, price: r.price, listed: r.listed });
   });
   best.rs.filter((r) => r.number !== null && wanted.has(r.number)).forEach(put);
 

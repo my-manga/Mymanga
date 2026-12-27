@@ -14,7 +14,7 @@ export const viewport: Viewport = { themeColor: "#15162b", viewportFit: "cover" 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr-CA" className={`${display.variable} ${text.variable}`}>
-      <body className="min-h-dvh pb-20 antialiased sm:pb-0">{children}</body>
+      <body className="min-h-dvh pb-20 antialiased md:pb-0">{children}</body>
     </html>
   );
 }

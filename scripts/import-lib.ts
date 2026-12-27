@@ -150,6 +150,11 @@ export async function importCatalogue(db: Db, input: { series: Row[]; volumes?: 
        on conflict (isbn13) do nothing returning isbn13`,
       [feed, valid.map((r) => slugify(r["Série"]!)), valid.map((r) => parsePublisher(r["Éditeur"]!).name), valid.map((r) => toIsbn13(r["ISBN"]!)),
         valid.map((r) => Number(r["Tome"])), valid.map((r) => Number(r["Année"]) || null), valid.map((r) => Number(r["Prix France"]) || null), valid.map((r) => r["Édition"] || "Simple")])).rows.length;
+    const listed = valid.filter((r) => parseDate(r["Entrée BnF"] ?? "")?.precision === "day");
+    if (listed.length) await db.query(
+      `update volume_isbn i set listed_on = x.day from unnest($1::text[], $2::date[]) as x(isbn, day)
+       where i.isbn13 = x.isbn and i.listed_on is distinct from x.day`,
+      [listed.map((r) => toIsbn13(r["ISBN"]!)), listed.map((r) => r["Entrée BnF"])]);
   }
   return report;
 }

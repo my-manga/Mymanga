@@ -8,7 +8,9 @@ import { discover, discoverEditions, publisherName, type Edition } from "./disco
 const OUT = "catalogue/series.csv";
 const COLUMNS = ["Série", "Éditeur", "Édition", "Tomes parus en français"];
 const ISBN_OUT = "catalogue/isbn.csv";
-const ISBN_COLUMNS = ["Série", "Éditeur", "Édition", "Tome", "ISBN", "Année", "Prix France"];
+const ISBN_COLUMNS = ["Série", "Éditeur", "Édition", "Tome", "ISBN", "Année", "Prix France", "Entrée BnF"];
+/** Avant, la date d'entrée ne dit rien d'une nouveauté et alourdit le fichier. */
+const LISTED_SINCE = "2025";
 /** Écartées après relecture : autre œuvre du même titre, roman, livre d'illustrations ou édition dont la BnF n'a qu'une partie. */
 const WRONG = new Set([
   "astro-boy|Panini Manga|de 2005, 18 cm", "black-butler|Kana|de 2022, 27 cm", "black-cat|Panini Manga|de 2020, 27 cm",
@@ -59,7 +61,7 @@ for (const { title, editions } of results) for (const e of editions) {
   // Un total déjà connu ne recule jamais : la BnF peut être en retard sur une correction manuelle.
   const known = Number(rows.get(key)?.["Tomes parus en français"] ?? 0);
   rows.set(key, { ...row, "Tomes parus en français": String(Math.max(known, e.count)) });
-  isbns.set(key, e.isbns.map((i) => ({ ...row, Tome: String(i.number), ISBN: i.isbn, "Année": String(i.year ?? ""), "Prix France": String(i.price ?? "") })));
+  isbns.set(key, e.isbns.map((i) => ({ ...row, Tome: String(i.number), ISBN: i.isbn, "Année": String(i.year ?? ""), "Prix France": String(i.price ?? ""), "Entrée BnF": i.listed && String(i.year ?? "") >= LISTED_SINCE ? i.listed : "" })));
 }
 const sorted = <T>(m: Map<string, T>) => [...m].sort(([a], [b]) => a.localeCompare(b, "fr")).map(([, v]) => v);
 const write = (file: string, columns: string[], data: { [k: string]: string | undefined }[]) => writeFileSync(file, writeCsv([columns, ...data.map((r) => columns.map((c) => r[c] ?? ""))]));
