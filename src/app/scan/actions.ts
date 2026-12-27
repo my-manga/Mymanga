@@ -4,7 +4,8 @@ import { toIsbn13 } from "@/lib/isbn";
 import { shops, type Shop } from "@/lib/buy";
 import { requireUser } from "@/lib/supabase/server";
 
-export type Found = { volume_id: number; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; owned: boolean };
+export type Found = { volume_id: number; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; owned: boolean;
+  variant_id: number | null; variant_name: string | null; mine: string[]; jackets: { id: number; name: string; owned: boolean }[] | null };
 export type ScanResult = { isbn: string; found: Found | null; buy: Shop[] };
 
 type Client = Awaited<ReturnType<typeof requireUser>>["supabase"];
@@ -32,16 +33,19 @@ export async function lookupIsbn(raw: string): Promise<ScanResult> {
   return { isbn, found, buy: shops(isbn) };
 }
 
-export async function addScanned(raw: string): Promise<ScanResult> {
+/** « jacket » : la jaquette choisie quand plusieurs versions partagent le code-barres. */
+export async function addScanned(raw: string, jacket: number | null = null): Promise<ScanResult> {
   const { supabase, userId } = await requireUser();
   const isbn = checked(raw);
   const found = await find(supabase, isbn);
-  if (found && !found.owned) {
-    const { error } = await supabase.from("copy").insert({ user_id: userId, volume_id: found.volume_id });
+  if (!found) return { isbn, found, buy: shops(isbn) };
+  const choice = jacket === null ? null : found.jackets?.find((j) => j.id === jacket);
+  if (choice === undefined) throw new Error("version inconnue");
+  if (!(choice ?? found).owned) {
+    const { error } = await supabase.from("copy").insert({ user_id: userId, volume_id: found.volume_id, variant_id: choice?.id ?? found.variant_id });
     if (error) throw error;
-    found.owned = true;
   }
-  return { isbn, found, buy: shops(isbn) };
+  return { isbn, found: await find(supabase, isbn), buy: shops(isbn) };
 }
 
 /** Associe l'ISBN à un tome, sans l'ajouter : on peut scanner en librairie avant d'acheter. */

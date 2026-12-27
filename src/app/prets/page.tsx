@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Prêtés" };
 
-type Loan = { copy_id: number; volume_id: number; title: string; number: number | null; label: string | null; lent_to: string; lent_on: string };
+type Loan = { copy_id: number; volume_id: number; title: string; number: number | null; label: string | null; variant_name: string | null; lent_to: string; lent_on: string };
 
 export default async function LoansPage() {
   const { supabase } = await requireUser();
@@ -28,7 +28,7 @@ export default async function LoansPage() {
             <li key={l.copy_id} className="row">
               <Cover volume={l.volume_id} title={l.title} number={l.number} />
               <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/tome/${l.volume_id}`}>{l.title}, {l.label ?? `tome ${l.number}`}</Link></h2>
+                <h2 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/tome/${l.volume_id}`}>{l.title}, {l.label ?? `tome ${l.number}`}{l.variant_name && `, ${l.variant_name}`}</Link></h2>
                 <p className="break-words">À {l.lent_to}, depuis le {formatDay(l.lent_on)}</p>
               </div>
               <form action={giveBack}>

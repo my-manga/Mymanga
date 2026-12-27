@@ -6,10 +6,11 @@ type Volume = number | null | (number | undefined)[];
 const pathOf = (volume: Volume) => (Array.isArray(volume) ? volume : [volume]).filter((v) => v != null).slice(0, 3).join("-");
 
 /** Couverture du tome. Dessous, une couverture dessinée reste visible si aucune source n'en a. « v=5 » écarte les images vides gardées par les navigateurs avant les couvertures hébergées. */
-export function Cover({ volume, title, number, large = false, eager = false, className = "" }: {
-  volume?: Volume; title: string; number?: number | string | null; large?: boolean; eager?: boolean; className?: string;
+export function Cover({ volume, version, title, number, large = false, eager = false, className = "" }: {
+  volume?: Volume; version?: number | null; title: string; number?: number | string | null; large?: boolean; eager?: boolean; className?: string;
 }) {
-  const path = pathOf(volume ?? null);
+  // La version d'abord, puis le tome si elle n'a pas d'image.
+  const path = [version && `v${version}`, pathOf(volume ?? null)].filter(Boolean).join("-");
   return (
     <span aria-hidden className={`cover ${className}`}>
       <span className="cover-face" style={{ backgroundColor: inkOf(title) }}>

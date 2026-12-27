@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
 import { loadCatalogue } from "../scripts/catalogue-lib";
+import { importVersions } from "../scripts/versions-lib";
 import { importCatalogue } from "../scripts/import-lib";
 import { checkDatabaseUrl, migrate, setEnv } from "../scripts/migrate-lib";
 import { readCsv } from "../src/lib/csv";
@@ -22,15 +23,21 @@ it("prépare une base neuve avec le vrai catalogue, et se relance sans rien doub
   expect(first.series).toBeGreaterThan(200);
   expect(first.isbns).toBe(csv("isbn").length);
   expect(await importCatalogue(db, { series: csv("series"), isbns: csv("isbn") })).toMatchObject({ volumes: 0, isbns: 0, warnings: [] });
+  // Trois collectors annoncés visent des tomes que le robot ajoute après coup.
+  expect(await importVersions(db, csv("versions"))).toBeGreaterThanOrEqual(csv("versions").length - 3);
+  expect(await importVersions(db, csv("versions"))).toBe(0);
 }, 60_000);
 
 it("ne charge pas un catalogue à moitié", async () => {
   const { db } = await testDb();
+  const versions = "Série,Éditeur,Tome,Version,Genre,ISBN\nBleach,Glénat,2,Édition collector,Collector,9782344025390\n";
   const series = "Série,Éditeur,Tomes parus en français\nBleach,Glénat,3\n";
   await expect(loadCatalogue(db, async (f) => (f === "series.csv" ? series : "erreur\nx"))).rejects.toThrow(/absente/);
-  await expect(loadCatalogue(db, async (f) => (f === "series.csv" ? series.replace("3", "3\nA,,") : "Série,Éditeur,Tome,ISBN,Année\nBleach,Glénat,1,9782811693558,99999999999\n"))).rejects.toThrow();
+  await expect(loadCatalogue(db, async (f) => (f === "series.csv" ? series.replace("3", "3\nA,,") : f === "versions.csv" ? versions : "Série,Éditeur,Tome,ISBN,Année\nBleach,Glénat,1,9782811693558,99999999999\n"))).rejects.toThrow();
   expect((await db.query("select count(*)::int as n from volume")).rows).toEqual([{ n: 0 }]);
-  expect(await loadCatalogue(db, async (f) => (f === "series.csv" ? series : "Série,Éditeur,Tome,ISBN\nBleach,Glénat,1,9782811693558\n"))).toContain("3 nouveaux tomes et 1 nouveaux ISBN");
+  const read = async (f: string) => (f === "series.csv" ? series : f === "versions.csv" ? versions : "Série,Éditeur,Tome,ISBN\nBleach,Glénat,1,9782811693558\n");
+  expect(await loadCatalogue(db, read)).toContain("3 nouveaux tomes, 1 nouveaux ISBN et 1 nouvelles versions");
+  expect(await loadCatalogue(db, read)).toContain("0 nouveaux tomes, 0 nouveaux ISBN et 0 nouvelles versions");
 });
 
 it("défait une migration qui échoue", async () => {

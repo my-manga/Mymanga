@@ -113,7 +113,7 @@ describe("base", () => {
     const open = async (token: unknown) => (await rows("select shared_wishes($1) as s", [token]))[0]!.s as { name: string; wishes: object[] } | null;
     const seen = (await open(mine!.token))!;
     expect([seen.name, seen.wishes.length]).toEqual(["Alice", 2]); // le tome acheté n'y est plus
-    expect(Object.keys(seen.wishes[0]!).sort()).toEqual(["edition_id", "edition_name", "isbn13", "label", "number", "price_cents", "price_from", "title", "volume_id"]);
+    expect(Object.keys(seen.wishes[0]!).sort()).toEqual(["edition_id", "edition_name", "isbn13", "label", "number", "price_cents", "price_from", "title", "variant_id", "variant_name", "volume_id"]);
     expect(await open(BOB)).toBeNull();
     await t.as("authenticated", ALICE);
     await rows("delete from wish_share");

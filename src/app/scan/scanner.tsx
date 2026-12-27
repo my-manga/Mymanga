@@ -5,6 +5,7 @@ import { useCallback, useState, useTransition, type ReactNode, type SubmitEvent 
 import { Cover } from "@/components/cover";
 import { ShopLinks } from "@/components/buy";
 import { toIsbn13 } from "@/lib/isbn";
+import { listNames, STANDARD } from "@/lib/versions";
 import { addScanned, linkIsbn, lookupIsbn, type ScanResult } from "./actions";
 import { Camera } from "./camera";
 
@@ -66,23 +67,35 @@ export function Scanner({ editions, disclosure }: { editions: Edition[]; disclos
   }
 
   const { found, isbn, buy } = result;
+  const have = !!found?.mine.length;
+  // Même code-barres pour la standard et une jaquette alternative : la personne regarde son livre et choisit.
+  const choices = found && !found.variant_id && found.jackets?.length ? [{ id: null, name: STANDARD, owned: found.owned }, ...found.jackets].filter((c) => !c.owned) : [];
+  const add = (jacket: number | null) => run(() => addScanned(isbn, jacket), () => setAdded(true));
   return (
     <div className="mt-5 space-y-5">
       {found ? (
         <>
-          <div role="status" className={`flex items-center gap-5 rounded-2xl p-5 ${found.owned ? "bg-next text-paper" : "bg-sheet"}`}>
-            <Cover className="w-28 shrink-0" volume={found.volume_id} title={found.title} number={found.number} eager />
+          <div role="status" className={`flex items-center gap-5 rounded-2xl p-5 ${have ? "bg-next text-paper" : "bg-sheet"}`}>
+            <Cover className="w-28 shrink-0" volume={found.volume_id} version={found.variant_id} title={found.title} number={found.number} eager />
             <div className="min-w-0">
-            <p className="title leading-tight">{added ? "Ajouté" : found.owned ? "Tu l'as déjà" : "Tu ne l'as pas"}</p>
+            <p className="title leading-tight">{added ? "Ajouté" : found.owned ? "Tu l'as déjà" : have ? "Tu as ce tome" : "Tu ne l'as pas"}</p>
             <p className="mt-2 text-xl font-bold">{found.title}, {found.label ?? `tome ${found.number}`}</p>
             {found.edition_name !== "Simple" && <p>Édition {found.edition_name}</p>}
+            {found.variant_name && <p>{found.variant_name}</p>}
+            {have && (found.variant_id || found.jackets?.length || !found.owned || found.mine.length > 1) && <p className="mt-1">Dans ta collection : {listNames(found.mine)}.</p>}
             </div>
           </div>
+          {choices.length > 0 && !added && (
+            <div>
+              <p className="font-bold">{have ? "Tu en as une autre sous la main?" : "Laquelle as-tu? Elles ont le même code-barres."}</p>
+              <div className="mt-2 flex flex-wrap gap-2">{choices.map((c) => <button key={c.id ?? 0} className={have ? "button-quiet" : "button"} disabled={pending} onClick={() => add(c.id)}>{c.name}</button>)}</div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
-            {!found.owned && <button className="button" disabled={pending} onClick={() => run(() => addScanned(isbn), () => setAdded(true))}>Ajouter à ma collection</button>}
-            <button className={found.owned ? "button" : "button-quiet"} disabled={pending} onClick={again}>Scanner un autre tome</button>
+            {!found.owned && !choices.length && <button className="button" disabled={pending} onClick={() => add(null)}>{have ? "Ajouter aussi celle-ci" : "Ajouter à ma collection"}</button>}
+            <button className={(choices.length ? have : found.owned) ? "button" : "button-quiet"} disabled={pending} onClick={again}>Scanner un autre tome</button>
           </div>
-          {!found.owned && (
+          {!(choices.length ? have : found.owned) && (
             <div>
               <ShopLinks links={buy} />
               {disclosure}
