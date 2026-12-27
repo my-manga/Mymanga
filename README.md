@@ -45,6 +45,13 @@ L'édition courante s'appelle « Simple » (colonne vide). Les autres portent le
 
 La BnF a souvent quelques tomes de retard sur les séries en cours. Corrige alors le nombre dans `series.csv` : l'outil ne le baisse jamais.
 
+## La mise à jour automatique
+La fonction Supabase `catalogue` cherche chaque jour à la BnF les prochains tomes des séries qui paraissent encore, puis complète les fiches (auteurs, pages, format, âge conseillé). Dans le doute, elle n'ajoute rien. Elle n'ajoute que des tomes : une nouvelle série passe toujours par `candidats.csv`.
+
+- Règles : `scripts/releases-lib.ts`. Après un changement, `npm run function` refait `supabase/functions/catalogue/index.js`, à déployer avec `deno.json`, sans vérification de jeton : la fonction n'accepte aucune donnée et la base limite chaque série à une recherche par 20 heures.
+- Horaire : `supabase/planification.sql`, à exécuter une fois dans l'éditeur SQL du projet.
+- Suivi : les journaux de la fonction donnent le nombre de tomes ajoutés à chaque passage.
+
 ## Compléter les ISBN
 ```bash
 npm run isbn -- --dry-run

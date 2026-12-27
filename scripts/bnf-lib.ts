@@ -1,10 +1,11 @@
 import { XMLParser } from "fast-xml-parser";
-import { toIsbn13 } from "../src/lib/isbn";
+import { toIsbn10, toIsbn13 } from "../src/lib/isbn";
 import { searchKey } from "../src/lib/text";
 
 export type BnfRecord = {
   setId: string | null; setTitle: string; number: number | null;
   isbns: string[]; publisher: string; price: number | null; height: string; year: number | null; listed: string | null; french: boolean;
+  subtitle?: string; pages?: number | null; age?: number | null; authors?: string[];
 };
 export type Match = { isbns: Map<string, number>; details: Map<string, { year: number | null; price: number | null; listed: string | null }>; note?: string };
 
@@ -18,6 +19,16 @@ type Field = { "@_tag": string; subfield?: Sub[] };
 export function volumeNumber(raw: string | undefined): number | null {
   const m = /^\D*(\d{1,3})\D*$/.exec(raw ?? "");
   return m ? Number(m[1]) : null;
+}
+
+/** « Prénom Nom » des auteurs et dessinateurs; les traducteurs et adaptateurs (730, 010) sont laissés de côté. */
+function authorsOf(fields: Field[]): string[] {
+  const names = fields.filter((f) => /^70[012]$/.test(f["@_tag"])).flatMap((f) => {
+    const sub = (code: string) => (f.subfield ?? []).filter((s) => s["@_code"] === code).map((s) => (s["#text"] ?? "").trim());
+    const roles = sub("4");
+    return roles.length > 0 && roles.every((r) => r === "730" || r === "010") ? [] : [[...sub("b").slice(0, 1), ...sub("a").slice(0, 1)].join(" ")];
+  });
+  return [...new Set(names.filter(Boolean))].slice(0, 4);
 }
 
 export function parseRecords(xml: string): { total: number; records: BnfRecord[] } {
@@ -46,6 +57,10 @@ export function parseRecords(xml: string): { total: number; records: BnfRecord[]
         year: Number(/(?:19|20)\d{2}/.exec(get("210", "d")[0] ?? get("214", "d")[0] ?? "")?.[0]) || null,
         listed: /^(\d{4})(\d{2})(\d{2})/.exec(get("100", "a")[0] ?? "")?.slice(1).join("-") ?? null, // jour d'entrée de la notice
         french: get("101", "a")[0] === "fre",
+        subtitle: get("200", "e")[0] ?? "",
+        pages: Number(/(\d{2,4})\s*(?:p\b|pages)/.exec(get("215", "a")[0] ?? "")?.[1]) || null,
+        age: Number(/partir de (\d{1,2}) ans/.exec(get("333", "a").join(" "))?.[1]) || null,
+        authors: authorsOf(fields),
       };
     }),
   };
@@ -114,7 +129,11 @@ export function matchVolumes(title: string, numbers: number[], records: BnfRecor
 }
 
 export const fetchRecords = (title: string) => search(`bib.title all "${searchKey(title)}" and bib.doctype any "a"`);
-export const fetchByIsbn = (isbns: string[]) => search(isbns.map((i) => `bib.isbn adj "${i}"`).join(" or "));
+export const fetchByIsbn = (isbns: string[]) => search(isbns.map((i) => `bib.isbn any "${[i, toIsbn10(i)].filter(Boolean).join(" ")}"`).join(" or "));
+
+/** Des tomes précis de plusieurs séries, en une seule requête. La BnF ne date pas toutes ses notices : on ne peut pas chercher « depuis telle date ». */
+export const fetchVolumes = (wanted: { title: string; publisher: string; numbers: number[] }[]) =>
+  search(wanted.map((w) => `(bib.title all "${searchKey(w.title)}" and bib.title any "${w.numbers.join(" ")}" and bib.publisher any "${w.publisher}")`).join(" or "));
 
 async function search(query: string): Promise<BnfRecord[]> {
   const out: BnfRecord[] = [];

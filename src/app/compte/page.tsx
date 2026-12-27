@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { Header } from "@/components/header";
+import { alertConfig } from "@/lib/alerts";
 import { requireUser } from "@/lib/supabase/server";
 import { deleteAccount, setAlerts } from "./actions";
 import { ImportForm } from "./import-form";
@@ -24,6 +25,7 @@ export default async function AccountPage() {
         <section className="space-y-3">
           <h2>Alertes de sortie</h2>
           <p>{on ? "Tu reçois un courriel quand un tome qui te manque sort au Québec." : "Reçois un courriel quand un tome qui te manque sort au Québec. Tu peux arrêter en tout temps."}</p>
+          {!alertConfig(process.env) && <p className="text-soft">L&apos;envoi des courriels n&apos;est pas encore en marche. Ton choix sera gardé pour ce moment-là.</p>}
           <form action={setAlerts}>
             <input type="hidden" name="on" value={on ? "0" : "1"} />
             <button className={on ? "button-quiet" : "button"}>{on ? "Arrêter les alertes" : "Activer les alertes"}</button>

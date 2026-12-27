@@ -2,22 +2,31 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { giveBack, toggleRead, toggleVolume } from "@/app/actions";
+import { followEdition, giveBack, rateVolume, toggleRead, toggleVolume } from "@/app/actions";
 import { Buy, Disclosure } from "@/components/buy";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Offer } from "@/components/offer";
-import { describeQcDate, formatDay } from "@/lib/dates";
+import { Shelf } from "@/components/shelf";
+import { describeQcDate, formatDay, monthOf, todayInQuebec } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
+import { neighbours, standing } from "@/lib/volume";
 import { DateForm } from "./date-form";
 import { LendForm } from "./lend-form";
 
+type Isbn = { isbn13: string; published_year: number | null; listed_on: string | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null };
 type Volume = {
-  id: number; number: number | null; label: string | null; copy?: { id: number; lent_to: string | null; lent_on: string | null }[]; reading?: { read_on: string | null }[]; volume_isbn: { isbn13: string; published_year: number | null }[];
-  edition: { id: number; name: string; publisher: { name: string }; series: { title: string } };
+  id: number; number: number | null; label: string | null; volume_isbn: Isbn[];
+  copy?: { id: number; lent_to: string | null; lent_on: string | null; created_at: string }[]; reading?: { read_on: string | null }[]; rating?: { stars: number }[];
+  edition: { id: number; name: string; status: string; publisher: { name: string }; series: { title: string }; follow?: object[] };
   offer: { price_cents: number | null; url: string; checked_at: string; retailer: { name: string } }[];
 };
+type Sibling = { id: number; number: number | null; label: string | null; copy?: object[]; volume_isbn: { published_year: number | null }[] };
+
+const PRIVATE = ", copy(id, lent_to, lent_on, created_at), reading(read_on), rating(stars)";
+const nameOf = (v: { number: number | null; label: string | null }) => v.label ?? `Tome ${v.number}`;
+const dayOf = (at: string) => formatDay(todayInQuebec(new Date(at)));
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -25,7 +34,7 @@ type Props = { params: Promise<{ id: string }> };
 const loadVolume = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? ", copy(id, lent_to, lent_on), reading(read_on)" : ""}, volume_isbn(isbn13, published_year), edition(id, name, publisher(name), series(title)), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, v: data as unknown as Volume };
@@ -44,103 +53,191 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function VolumePage({ params }: Props) {
   const { id } = await params;
   const { supabase, userId, v } = await loadVolume(id);
-  const [qc, best] = await Promise.all([
+  const [qc, best, all] = await Promise.all([
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("volume_id", id).maybeSingle(),
     supabase.from("best_isbn").select("isbn13").eq("volume_id", id).maybeSingle(),
+    supabase.from("volume").select(`id, number, label${userId ? ", copy(id)" : ""}, volume_isbn(published_year)`).eq("edition_id", v.edition.id).order("number").order("id"),
   ]);
-  const error = qc.error ?? best.error;
+  const error = qc.error ?? best.error ?? all.error;
   if (error) throw error;
   if (!qc.data) notFound();
+  const { edition } = v;
   const copies = v.copy ?? [];
   const date = qc.data as VolumeQc;
   const owned = copies.length > 0;
-  const read = !!v.reading?.length;
+  const read = v.reading?.[0];
+  const stars = v.rating?.[0]?.stars ?? 0;
   const isbn = best.data?.isbn13 as string | undefined;
   const others = v.volume_isbn.filter((i) => i.isbn13 !== isbn);
+  const book = [...v.volume_isbn.filter((i) => i.isbn13 === isbn), ...others];
+  const fact = <K extends keyof Isbn>(key: K) => book.find((i) => i[key] !== null)?.[key] ?? null;
   // Ces deux marchands ont leurs propres boutons : ici, seulement les prix relevés ailleurs.
   const offers = v.offer.filter((o) => !/^(leslibraires|amazon)/i.test(o.retailer.name)).toSorted((a, b) => (a.price_cents ?? Infinity) - (b.price_cents ?? Infinity));
+
+  const series = (all.data as unknown as Sibling[]).map((s) => ({ ...s, owned: !!s.copy?.length }));
+  const { previous, next, ribbon } = neighbours(series, v.id);
+  const numbered = series.filter((s) => s.number !== null);
+  const mine = series.filter((s) => s.owned).length;
+  const lastYear = Math.max(0, ...series.flatMap((s) => s.volume_isbn.map((i) => i.published_year ?? 0)));
+  const count = `${series.length} tome${series.length > 1 ? "s" : ""}`;
+
+  const authors = fact("authors") as string[] | null;
+  const listed = fact("listed_on") as string | null;
+  const year = fact("published_year") as number | null;
+  const facts = ([
+    ["Auteurs", authors?.join(", ")],
+    ["Éditeur", edition.publisher.name],
+    ["Édition", edition.name !== "Simple" && edition.name],
+    ["Parution en France", listed ? monthOf(listed).toLowerCase() : year],
+    ["Au Québec", date.qc_date_status !== "unknown" && describeQcDate(date.qc_date, date.qc_date_status)],
+    ["Pages", fact("pages")],
+    ["Format", fact("height_cm") && `${fact("height_cm")} cm de haut`],
+    ["Âge conseillé", fact("min_age") && `${fact("min_age")} ans et plus`],
+    ["ISBN", isbn],
+  ] as [string, string | number | false | null | undefined][]).filter(([, value]) => value);
+  const step = "flex min-h-11 items-center gap-2 rounded-full bg-sheet px-4 font-bold hover:bg-line";
 
   return (
     <>
       <Header guest={!userId} />
-      <main id="contenu" className="mx-auto max-w-4xl gap-10 px-4 pb-16 md:grid md:grid-cols-[18rem_1fr]">
+      <main id="contenu" className="mx-auto max-w-5xl gap-10 px-4 pb-16 md:grid md:grid-cols-[18rem_1fr]">
         <Backdrop volume={v.id} />
         <div>
-          <Cover className="mx-auto w-52 md:w-full" volume={v.id} title={v.edition.series.title} number={v.number} large eager />
-          <p className="mt-3 text-center text-xs text-soft">Couvertures : Bibliothèque nationale de France</p>
+          <Cover className="mx-auto w-52 md:w-full" volume={v.id} title={edition.series.title} number={v.number} large eager />
+          <nav aria-label="Tomes voisins" className="mx-auto mt-4 flex max-w-sm justify-between gap-2">
+            {previous ? <Link rel="prev" className={step} href={`/tome/${previous.id}`}><Chevron back />{nameOf(previous)}</Link> : <span />}
+            {next && <Link rel="next" className={step} href={`/tome/${next.id}`}>{nameOf(next)}<Chevron /></Link>}
+          </nav>
         </div>
-        <div className="mt-6 space-y-7 md:mt-0">
-        <div>
-          <h1 className="title leading-tight">{v.edition.series.title}, {v.label ?? `tome ${v.number}`}</h1>
-          <p className="mt-1 text-lg text-soft">{v.edition.publisher.name}{v.edition.name !== "Simple" && `, édition ${v.edition.name}`}</p>
-        </div>
-        <div className={`rounded-2xl p-5 ${owned ? "bg-ink text-paper" : date.upcoming ? "bg-next text-paper" : "bg-sheet"}`}>
-          <p className="subtitle text-2xl">{owned ? "Tu l'as" : date.upcoming ? "À venir" : userId ? "Tu ne l'as pas" : "Au catalogue"}</p>
-          <p className="mt-1">{date.qc_date_status === "unknown" ? "Date au Québec inconnue" : `Au Québec : ${describeQcDate(date.qc_date, date.qc_date_status)}`}</p>
-          {read && <p className="mt-1">Tu l&apos;as lu{v.reading![0]!.read_on && `, noté le ${formatDay(v.reading![0]!.read_on)}`}</p>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-        <form action={toggleVolume}>
-          <input type="hidden" name="edition" value={v.edition.id} />
-          <input type="hidden" name="volume" value={v.id} />
-          <input type="hidden" name="owned" value={owned ? "1" : "0"} />
-          <button className={owned ? "button-quiet" : "button"}>{owned ? "Retirer de ma collection" : "Ajouter à ma collection"}</button>
-        </form>
-        {userId && <form action={toggleRead}>
-          <input type="hidden" name="edition" value={v.edition.id} />
-          <input type="hidden" name="volume" value={v.id} />
-          <input type="hidden" name="read" value={read ? "1" : "0"} />
-          <button className="button-quiet">{read ? "Marquer comme non lu" : "Je l'ai lu"}</button>
-        </form>}
-        </div>
-        {userId && date.qc_date_status !== "confirmed" && <section>
-          <h2 className="subtitle">Date de sortie</h2>
-          <DateForm volume={v.id} date={date.qc_date_status === "mine" ? date.qc_date : null} />
-        </section>}
-        {owned && (
-          <section>
-            <h2 className="subtitle">Prêt</h2>
-            {copies.filter((c) => c.lent_to).map((c) => (
-              <form key={c.id} action={giveBack} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mt-6 min-w-0 space-y-9 md:mt-0">
+          <div>
+            <h1 className="title leading-tight">{edition.series.title}, {v.label ?? `tome ${v.number}`}</h1>
+            <p className="mt-1 text-lg text-soft">{authors ? authors.join(", ") : edition.publisher.name}</p>
+          </div>
+
+          <section aria-label="Ta collection" className={`rounded-2xl p-5 ${owned ? "bg-ink text-paper" : "bg-sheet"}`}>
+            <p className="subtitle text-2xl">{standing({ volume: v, series, visitor: !userId, upcoming: date.upcoming })}</p>
+            {owned && <p className="mt-1">Ajouté le {dayOf(copies[0]!.created_at)}. {read ? `Lu${read.read_on ? `, noté le ${formatDay(read.read_on)}` : ""}.` : "Pas encore lu."}</p>}
+            {!owned && read && <p className="mt-1">Tu l&apos;as déjà lu.</p>}
+            {!owned && date.qc_date_status !== "unknown" && <p className="mt-1">Au Québec : {describeQcDate(date.qc_date, date.qc_date_status)}</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <form action={toggleVolume}>
+                <input type="hidden" name="edition" value={edition.id} />
                 <input type="hidden" name="volume" value={v.id} />
-                <input type="hidden" name="copy" value={c.id} />
-                <p className="break-words">Prêté à <strong>{c.lent_to}</strong> le {formatDay(c.lent_on!)}</p>
-                <button className="button-quiet">On me l&apos;a rendu</button>
+                <input type="hidden" name="owned" value={owned ? "1" : "0"} />
+                <button className={owned ? "button-quiet text-ink" : "button"}>{owned ? "Retirer de ma collection" : "Ajouter à ma collection"}</button>
               </form>
-            ))}
-            {copies.some((c) => !c.lent_to) && <LendForm volume={v.id} />}
-          </section>
-        )}
-        <section>
-          <h2 className="subtitle">Acheter</h2>
-          {isbn ? (
-            <div className="mt-2 space-y-2">
-              <Buy isbn={isbn} primary={!owned} />
-              <p>Sur leslibraires.ca, tu choisis ta librairie indépendante.</p>
-              {others.length > 0 && (
-                <ul className="space-y-2">{others.map((i) => (
-                  <li key={i.isbn13}>
-                    <p>Autre version{i.published_year ? `, ${i.published_year}` : ""} ({i.isbn13})</p>
-                    <Buy isbn={i.isbn13} />
-                  </li>
-                ))}</ul>
-              )}
-              <Disclosure />
+              {userId && <form action={toggleRead}>
+                <input type="hidden" name="edition" value={edition.id} />
+                <input type="hidden" name="volume" value={v.id} />
+                <input type="hidden" name="read" value={read ? "1" : "0"} />
+                <button className={`button-quiet ${owned ? "text-ink" : "bg-paper"}`}>{read ? "Marquer comme non lu" : "Je l'ai lu"}</button>
+              </form>}
+              {userId && !edition.follow?.length && <form action={followEdition}>
+                <input type="hidden" name="edition" value={edition.id} />
+                <button className="button-quiet bg-paper">Suivre la série</button>
+              </form>}
             </div>
-          ) : <p className="mt-1">On n&apos;a pas encore l&apos;ISBN de ce tome.</p>}
-          {offers.length > 0 && (
-            <ul className="mt-4">{offers.map((o) => (
-              <li key={o.url}>
-                <Offer url={o.url} retailer={o.retailer.name} cents={o.price_cents} />
-                <p className="text-soft">Vérifié le {new Date(o.checked_at).toLocaleDateString("fr-CA", { dateStyle: "long", timeZone: "America/Toronto" })}, avant taxes</p>
-              </li>
-            ))}</ul>
+            {userId && (owned || read) && (
+              <form action={rateVolume} className="mt-4 flex flex-wrap items-center gap-x-3">
+                <input type="hidden" name="volume" value={v.id} />
+                <span id="note">Ta note</span>
+                <span role="group" aria-labelledby="note" className="flex">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button key={n} name="stars" value={n === stars ? 0 : n} aria-pressed={n === stars} aria-label={`${n} sur 5`} className="grid size-11 cursor-pointer place-items-center">
+                      <svg aria-hidden viewBox="0 0 24 24" className={`size-7 stroke-current ${n <= stars ? "fill-current" : "fill-none"}`} strokeWidth="1.6" strokeLinejoin="round"><path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.7l6.2-.9z" /></svg>
+                    </button>
+                  ))}
+                </span>
+              </form>
+            )}
+          </section>
+
+          <section>
+            <h2 className="subtitle">Acheter</h2>
+            {isbn ? (
+              <div className="mt-2 space-y-2">
+                <Buy isbn={isbn} primary={!owned} />
+                <p>Sur leslibraires.ca, tu choisis ta librairie indépendante.</p>
+                {others.length > 0 && (
+                  <ul className="space-y-2">{others.map((i) => (
+                    <li key={i.isbn13}>
+                      <p>Autre version{i.published_year ? `, ${i.published_year}` : ""} ({i.isbn13})</p>
+                      <Buy isbn={i.isbn13} />
+                    </li>
+                  ))}</ul>
+                )}
+                <Disclosure />
+              </div>
+            ) : <p className="mt-1">On n&apos;a pas encore l&apos;ISBN de ce tome.</p>}
+            {offers.length > 0 && (
+              <ul className="mt-4">{offers.map((o) => (
+                <li key={o.url}>
+                  <Offer url={o.url} retailer={o.retailer.name} cents={o.price_cents} />
+                  <p className="text-soft">Vérifié le {dayOf(o.checked_at)}, avant taxes</p>
+                </li>
+              ))}</ul>
+            )}
+          </section>
+
+          {series.length > 1 && <section>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h2 className="subtitle">Dans la série</h2>
+              <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href={`/edition/${edition.id}`}>Voir les {count}</Link>
+            </div>
+            <p>
+              {userId && mine > 0 ? `Tu as ${mine} des ${count}${mine < series.length ? `, il t'en manque ${series.length - mine}` : " : série complète"}.` : `${count} en français.`}
+              {edition.status === "finished" ? " Série terminée." : lastYear > 0 && ` Dernier tome paru en ${lastYear}.`}
+            </p>
+            {userId && <div className="mt-3"><Shelf numbers={numbered.map((s) => s.number!)} owned={numbered.filter((s) => s.owned).map((s) => s.number!)} /></div>}
+            <ul className="rail mt-4 pt-1">
+              {ribbon.map((s) => (
+                <li key={s.id} className="w-24 shrink-0 snap-start sm:w-28">
+                  <Link className="block" href={`/tome/${s.id}`} aria-current={s.id === v.id ? "page" : undefined} aria-label={`${nameOf(s)}${s.owned ? ", tu l'as" : ""}`}>
+                    <Cover className={`${!userId || s.owned || s.id === v.id ? "" : "ghost"} ${s.id === v.id ? "ring-3 ring-next" : ""}`} volume={s.id} title={edition.series.title} number={s.number ?? "HS"} />
+                    <span className="mt-1.5 flex items-center justify-center gap-1.5 text-sm font-bold tabular-nums">
+                      {s.number ?? "HS"}
+                      {s.owned && <svg aria-hidden viewBox="0 0 12 12" className="size-4 rounded-full bg-next stroke-paper p-0.5"><path d="m2.5 6.3 2.3 2.3 4.7-5" fill="none" strokeWidth="2" /></svg>}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>}
+
+          <section>
+            <h2 className="subtitle">Le livre</h2>
+            <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+              {facts.map(([term, value]) => <div key={term} className="min-w-0"><dt className="text-sm text-soft">{term}</dt><dd className="font-bold break-words">{value}</dd></div>)}
+            </dl>
+            <p className="mt-4 text-sm text-soft">Couverture et informations : Bibliothèque nationale de France.</p>
+          </section>
+
+          {owned && (
+            <section>
+              <h2 className="subtitle">Prêt</h2>
+              {copies.filter((c) => c.lent_to).map((c) => (
+                <form key={c.id} action={giveBack} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <input type="hidden" name="volume" value={v.id} />
+                  <input type="hidden" name="copy" value={c.id} />
+                  <p className="break-words">Prêté à <strong>{c.lent_to}</strong> le {formatDay(c.lent_on!)}</p>
+                  <button className="button-quiet">On me l&apos;a rendu</button>
+                </form>
+              ))}
+              {copies.some((c) => !c.lent_to) && <LendForm volume={v.id} />}
+            </section>
           )}
-        </section>
-        {isbn && <p>ISBN : {isbn}</p>}
-        <Link className="inline-flex min-h-11 items-center underline" href={`/edition/${v.edition.id}`}>Voir tous les tomes de cette série</Link>
+
+          {userId && date.qc_date_status !== "confirmed" && <section>
+            <h2 className="subtitle">Date de sortie au Québec</h2>
+            <DateForm volume={v.id} date={date.qc_date_status === "mine" ? date.qc_date : null} />
+          </section>}
         </div>
       </main>
     </>
   );
 }
+
+const Chevron = ({ back = false }: { back?: boolean }) => (
+  <svg aria-hidden viewBox="0 0 12 12" className={`size-3 fill-none stroke-current ${back ? "order-first rotate-180" : ""}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m4 1.5 4.5 4.5L4 10.5" /></svg>
+);

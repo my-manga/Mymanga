@@ -11,3 +11,11 @@ export function toIsbn13(raw: string): string | null {
   const body = `978${s.slice(0, 9)}`;
   return body + checkDigit(body);
 }
+
+/** L'ancien ISBN à 10 chiffres d'un livre en 978, ou null : la BnF classe encore ainsi les livres d'avant 2007. */
+export function toIsbn10(isbn13: string): string | null {
+  if (!isbn13.startsWith("978")) return null;
+  const body = isbn13.slice(3, 12);
+  const check = (11 - ([...body].reduce((n, c, i) => n + Number(c) * (10 - i), 0) % 11)) % 11;
+  return body + (check === 10 ? "X" : check);
+}

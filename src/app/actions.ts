@@ -93,6 +93,19 @@ export async function toggleRead(form: FormData) {
   revalidatePath("/lecture");
 }
 
+/** Toucher sa note une deuxième fois l'enlève (0). */
+export async function rateVolume(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const volume_id = idOf(form, "volume");
+  const stars = Number(form.get("stars"));
+  if (![0, 1, 2, 3, 4, 5].includes(stars)) throw new Error("stars invalide");
+  const { error } = stars === 0
+    ? await supabase.from("rating").delete().eq("user_id", userId).eq("volume_id", volume_id)
+    : await supabase.from("rating").upsert({ user_id: userId, volume_id, stars }, { onConflict: "user_id,volume_id" });
+  if (error) throw error;
+  revalidatePath(`/tome/${volume_id}`);
+}
+
 /** Une série si « edition » est donnée, sinon toute la collection. */
 export async function markAllRead(form: FormData) {
   const { supabase } = await requireUser();

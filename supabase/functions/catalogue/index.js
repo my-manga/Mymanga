@@ -1,0 +1,203 @@
+// scripts/bnf-lib.ts
+import { XMLParser } from "fast-xml-parser";
+
+// src/lib/isbn.ts
+var checkDigit = (first12) => (10 - [...first12].reduce((sum, d, i) => sum + Number(d) * (i % 2 ? 3 : 1), 0) % 10) % 10;
+function toIsbn13(raw) {
+  const s = raw.replace(/[-\s]/g, "").toUpperCase();
+  if (/^97[89]\d{10}$/.test(s)) return checkDigit(s.slice(0, 12)) === Number(s[12]) ? s : null;
+  if (!/^\d{9}[\dX]$/.test(s)) return null;
+  const sum = [...s].reduce((n, c, i) => n + (c === "X" ? 10 : Number(c)) * (10 - i), 0);
+  if (sum % 11) return null;
+  const body = `978${s.slice(0, 9)}`;
+  return body + checkDigit(body);
+}
+function toIsbn10(isbn13) {
+  if (!isbn13.startsWith("978")) return null;
+  const body = isbn13.slice(3, 12);
+  const check = (11 - [...body].reduce((n, c, i) => n + Number(c) * (10 - i), 0) % 11) % 11;
+  return body + (check === 10 ? "X" : check);
+}
+
+// src/lib/text.ts
+var searchKey = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+// scripts/bnf-lib.ts
+var PAGE = 100;
+var MAX_RECORDS = 1500;
+var parser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true, parseTagValue: false, isArray: (n) => ["record", "datafield", "subfield"].includes(n) });
+function volumeNumber(raw) {
+  const m = /^\D*(\d{1,3})\D*$/.exec(raw ?? "");
+  return m ? Number(m[1]) : null;
+}
+function authorsOf(fields) {
+  const names = fields.filter((f) => /^70[012]$/.test(f["@_tag"])).flatMap((f) => {
+    const sub = (code) => (f.subfield ?? []).filter((s) => s["@_code"] === code).map((s) => (s["#text"] ?? "").trim());
+    const roles = sub("4");
+    return roles.length > 0 && roles.every((r) => r === "730" || r === "010") ? [] : [[...sub("b").slice(0, 1), ...sub("a").slice(0, 1)].join(" ")];
+  });
+  return [...new Set(names.filter(Boolean))].slice(0, 4);
+}
+function parseRecords(xml) {
+  const res = parser.parse(xml).searchRetrieveResponse;
+  if (!res || res.diagnostics) throw new Error("Réponse BnF inattendue.");
+  const raw = res.records?.record ?? [];
+  return {
+    total: Number(res.numberOfRecords),
+    records: raw.map((r) => {
+      const fields = r.recordData?.record?.[0]?.datafield ?? [];
+      const get = (tag, code) => fields.filter((f) => f["@_tag"] === tag).flatMap((f) => (f.subfield ?? []).filter((s) => s["@_code"] === code).map((s) => (s["#text"] ?? "").replace(/[\u0088\u0089\u0098\u009c]|&#(?:136|137|152|156);/g, "").trim()));
+      const has461 = get("461", "t").length > 0;
+      const own = get("200", "h").length > 0;
+      const price = /(\d+)[.,]?(\d{0,2})\s*(?:EUR|€)/.exec(get("010", "d")[0] ?? "");
+      return {
+        setId: get("461", "0")[0] ?? null,
+        setTitle: (has461 ? get("461", "t")[0] : own ? get("200", "a")[0] : get("225", "a")[0] ?? get("200", "a")[0]) ?? "",
+        number: volumeNumber(has461 ? get("461", "v")[0] : own ? get("200", "h")[0] : get("225", "v")[0]),
+        isbns: [...new Set([...get("010", "a"), ...get("073", "a")].map(toIsbn13).filter((i) => i !== null))],
+        publisher: searchKey(get("210", "c")[0] ?? get("214", "c")[0] ?? ""),
+        price: price ? Number(`${price[1]}.${price[2] || 0}`) : null,
+        height: get("215", "d")[0] ?? "",
+        year: Number(/(?:19|20)\d{2}/.exec(get("210", "d")[0] ?? get("214", "d")[0] ?? "")?.[0]) || null,
+        listed: /^(\d{4})(\d{2})(\d{2})/.exec(get("100", "a")[0] ?? "")?.slice(1).join("-") ?? null,
+        // jour d'entrée de la notice
+        french: get("101", "a")[0] === "fre",
+        subtitle: get("200", "e")[0] ?? "",
+        pages: Number(/(\d{2,4})\s*(?:p\b|pages)/.exec(get("215", "a")[0] ?? "")?.[1]) || null,
+        age: Number(/partir de (\d{1,2}) ans/.exec(get("333", "a").join(" "))?.[1]) || null,
+        authors: authorsOf(fields)
+      };
+    })
+  };
+}
+var house = (publisher) => publisher.replace(/\b(editions?|editeurs?|eds?)\b/g, " ").replace(/\s+/g, " ").trim();
+var fetchByIsbn = (isbns) => search(isbns.map((i) => `bib.isbn any "${[i, toIsbn10(i)].filter(Boolean).join(" ")}"`).join(" or "));
+var fetchVolumes = (wanted) => search(wanted.map((w) => `(bib.title all "${searchKey(w.title)}" and bib.title any "${w.numbers.join(" ")}" and bib.publisher any "${w.publisher}")`).join(" or "));
+async function search(query) {
+  const out = [];
+  for (let start = 1; start <= MAX_RECORDS; start += PAGE) {
+    const url = new URL("https://catalogue.bnf.fr/api/SRU");
+    url.search = new URLSearchParams({ version: "1.2", operation: "searchRetrieve", query, recordSchema: "unimarcXchange", maximumRecords: String(PAGE), startRecord: String(start) }).toString();
+    const page = await retry(async () => {
+      const res = await fetch(url, { signal: AbortSignal.timeout(45e3) });
+      if (!res.ok) throw new Error(`BnF ${res.status}`);
+      return parseRecords(await res.text());
+    });
+    out.push(...page.records);
+    if (start + PAGE > page.total) break;
+  }
+  return out;
+}
+async function retry(job, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      return await job();
+    } catch (e) {
+      if (i === tries) throw e;
+      await new Promise((r) => setTimeout(r, 2e3 * i));
+    }
+  }
+}
+
+// scripts/discover-lib.ts
+var PUBLISHERS = [
+  [/^glenat( manga| bd)?$/, "Glénat"],
+  [/^pika$/, "Pika"],
+  [/\bkana$/, "Kana"],
+  [/^ki oon$/, "Ki-oon"],
+  [/^kurokawa$/, "Kurokawa"],
+  [/^(kaze|kaze manga|crunchyroll)$/, "Crunchyroll Éditions (ex-Kazé)"],
+  [/^panini\b|\bpanini france$/, "Panini Manga"],
+  [/^(delcourt|tonkam|delcourt tonkam|delcourt akata)$/, "Delcourt/Tonkam"],
+  [/^doki doki$|^bamboo$/, "Doki-Doki"],
+  [/^soleil( manga)?$/, "Soleil Manga"],
+  [/^ototo$/, "Ototo"],
+  [/^mangetsu$/, "Mangetsu"],
+  [/^akata$/, "Akata"],
+  [/^noeve( grafx)?$/, "Noeve Grafx"],
+  [/^nobi nobi$/, "Nobi nobi !"],
+  [/^meian$/, "Meian"],
+  [/^komikku$/, "Komikku"],
+  [/^ankama$/, "Ankama"],
+  [/^casterman$/, "Casterman"],
+  [/^kbooks$/, "Kbooks"],
+  [/^le lezard noir$/, "Le Lézard noir"],
+  [/^omake( manga| books)?$/, "Omake Books"]
+];
+function publisherName(bnf) {
+  const key = house(bnf);
+  return PUBLISHERS.find(([re]) => re.test(key))?.[1] ?? null;
+}
+
+// scripts/releases-lib.ts
+var HOUSES = { "Crunchyroll Éditions": "crunchyroll", "Delcourt/Tonkam": "delcourt tonkam", "Panini Manga": "panini", "Soleil Manga": "soleil", "Doki-Doki": "bamboo doki", "Omake Books": "omake", "Noeve Grafx": "noeve", "Le Lézard noir": "lezard", "Ki-oon": "oon", "Nobi nobi !": "nobi" };
+var BNF_TITLES = { "hajime no ippo saison 6": "ippo saison 6", "toilet bound hanako kun": "toilet bound", "kaguya sama love is war": "love is war" };
+var titleOf = (e) => BNF_TITLES[searchKey(e.title)] ?? searchKey(e.title);
+var words = (s) => searchKey(s).split(" ").sort().join(" ");
+var plain = (publisher) => publisher.replace(/ \(ex-.+\)$/, "");
+var BEHIND = 3;
+var AHEAD = 3;
+var nextNumbers = (e) => Array.from({ length: BEHIND + AHEAD }, (_, i) => e.top - BEHIND + 1 + i).filter((n) => n > 0 && !e.with_isbn.includes(n));
+var toFetch = (editions) => editions.map((e) => ({ title: titleOf(e), publisher: searchKey(HOUSES[plain(e.publisher)] ?? e.publisher), numbers: nextNumbers(e) })).filter((w) => w.numbers.length > 0);
+function findReleases(records, editions, since) {
+  const found = /* @__PURE__ */ new Map();
+  for (const r of records) {
+    if (!r.french || !r.number || !r.isbns.length || (r.year ?? 0) < since) continue;
+    const publisher = plain(publisherName(r.publisher) ?? "");
+    const near = editions.filter((e) => plain(e.publisher) === publisher && nextNumbers(e).includes(r.number) && (r.price === null || e.price === null || Math.abs(r.price - e.price) <= e.price * 0.35));
+    const named = (name) => near.filter((e) => words(titleOf(e)) === words(name));
+    const full = named(`${r.setTitle} ${r.subtitle ?? ""}`);
+    const fits = full.length ? full : named(r.setTitle);
+    if (fits.length !== 1) continue;
+    const key = `${fits[0].id}|${r.number}`;
+    found.set(key, [...found.get(key) ?? [], { edition: fits[0], record: r }]);
+  }
+  return [...found.values()].flatMap((hits) => {
+    const gap = (h) => h.record.price === null || h.edition.price === null ? Infinity : Math.abs(h.record.price - h.edition.price);
+    const [best, second] = hits.toSorted((a, b) => gap(a) - gap(b));
+    if (second && gap(second) === gap(best) && second.record.isbns.join() !== best.record.isbns.join()) return [];
+    const { edition, record: r } = best;
+    return r.isbns.map((isbn) => ({ edition: edition.id, number: r.number, isbn, year: r.year, price: r.price, listed: r.listed }));
+  });
+}
+function detailsOf(records, isbns) {
+  return isbns.flatMap((isbn) => {
+    const mine = records.filter((r) => r.isbns.includes(isbn));
+    const authors = mine.find((r) => r.authors?.length)?.authors ?? null;
+    const height = mine.map((r) => parseInt(r.height)).find((h) => h >= 10 && h <= 40) ?? null;
+    const [pages, age] = [mine.find((r) => r.pages)?.pages ?? null, mine.find((r) => r.age)?.age ?? null];
+    return authors || height || pages || age ? [{ isbn, pages, height, authors, age }] : [];
+  });
+}
+
+// supabase/functions/catalogue/source.ts
+var chunks = (xs, n) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+async function rpc(name, body) {
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(`${name} : ${res.status} ${await res.text()}`);
+  return res.json();
+}
+async function releases() {
+  const editions = await rpc("claim_editions", { wanted: 12 });
+  const batches = chunks([...Map.groupBy(editions, (e) => e.title).values()], 6).map((b) => b.flat());
+  const found = (await Promise.all(batches.map(async (b) => findReleases(await fetchVolumes(toFetch(b)), b, (/* @__PURE__ */ new Date()).getFullYear() - 1)))).flat();
+  return found.length ? rpc("add_releases", { items: found }) : 0;
+}
+async function details() {
+  const isbns = await rpc("claim_isbns", { wanted: 45 });
+  const items = (await Promise.all(chunks(isbns, 15).map(async (c) => detailsOf(await fetchByIsbn(c), c)))).flat();
+  return items.length ? rpc("save_details", { items }) : 0;
+}
+Deno.serve(async () => {
+  const [tomes, fiches] = await Promise.allSettled([releases(), details()]);
+  for (const r of [tomes, fiches]) if (r.status === "rejected") console.error(r.reason);
+  const value = (r) => r.status === "fulfilled" ? r.value : "échec";
+  const body = { tomes: value(tomes), fiches: value(fiches) };
+  console.log(JSON.stringify(body));
+  return Response.json(body, { status: tomes.status === "fulfilled" && fiches.status === "fulfilled" ? 200 : 502 });
+});
