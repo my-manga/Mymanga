@@ -33,10 +33,10 @@ describe("CSV de collection", () => {
     const at = (text: string) => matchEditions(parseCollection(text).entries, cat);
     expect(at("Série,Tomes possédés\nNaruto,1")).toMatchObject({ items: [], problems: [expect.stringContaining("plusieurs")] });
     expect(at("Série,Éditeur,Tomes possédés\nNaruto,Kana,1").items).toEqual([{ edition: 1, from: 1, to: 1 }]);
-    const gto = [["de 2001, 18 cm", 5], ["de 2017, 18 cm", 6]].map(([name, id]) => ({ id: id as number, name: name as string, publisher: { name: "Pika" }, series: { slug: "gto" } }));
-    expect(matchEditions(parseCollection("Série,Tomes possédés\nGTO,1").entries, gto).problems[0]).toContain("de 2001, 18 cm ou de 2017, 18 cm");
+    const gto = [["de 2001", 5], ["de 2017", 6]].map(([name, id]) => ({ id: id as number, name: name as string, publisher: { name: "Pika" }, series: { slug: "gto" } }));
+    expect(matchEditions(parseCollection("Série,Tomes possédés\nGTO,1").entries, gto).problems[0]).toContain("de 2001 ou de 2017");
     expect(matchEditions(parseCollection("Série,Tomes possédés\nGTO,1").entries, gto.slice(1)).items).toEqual([{ edition: 6, from: 1, to: 1 }]);
-    expect(matchEditions(parseCollection('Série,Édition,Tomes possédés\nGTO,"de 2001, 18 cm",1').entries, gto).items[0]!.edition).toBe(5);
+    expect(matchEditions(parseCollection('Série,Édition,Tomes possédés\nGTO,"de 2001",1').entries, gto).items[0]!.edition).toBe(5);
     expect(at("Série,Tomes possédés\nInconnu,1").problems[0]).toContain("absente");
   });
 });

@@ -12,13 +12,13 @@ import type { VolumeQc } from "@/lib/types";
 import { RangeForm } from "./range-form";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string | string[]; limite?: string | string[] }> };
-type Edition = { id: number; name: string; publisher: { name: string }; series: { title: string }; follow?: { edition_id: number }[] };
+type Edition = { id: number; name: string; status: string; publisher: { name: string }; series: { title: string }; follow?: { edition_id: number }[] };
 
 /** Partagée entre la page et ses métadonnées : une seule requête. */
 const loadEdition = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("edition").select(`id, name, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}`).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("edition").select(`id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}`).eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, e: data as unknown as Edition };
@@ -64,7 +64,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
           <Cover className="w-32 shrink-0 sm:w-48" volume={front.map((v) => v.id)} title={e.series.title} number={front[0]?.number} large eager />
           <div className="min-w-0 flex-1">
             <h1 className="title leading-tight">{e.series.title}</h1>
-            <p className="mt-1 text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}</p>
+            <p className="mt-1 text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}{e.status === "finished" && ", série terminée"}</p>
             {!userId ? <p className="mt-3 sm:text-lg">{list.length} tome{list.length > 1 && "s"} en français au catalogue.</p> : <><p className="mt-3 mb-3 sm:text-lg">Tu as {list.filter((v) => v.owned).length} des {list.length} tomes au catalogue{list.some((v) => v.read) && ` et tu en as lu ${list.filter((v) => v.read).length}`}.</p>
             <Shelf numbers={numbered.map((v) => v.number!)} owned={numbered.filter((v) => v.owned).map((v) => v.number!)} upcoming={numbered.filter((v) => v.qc?.upcoming).map((v) => v.number!)} /></>}
           </div>

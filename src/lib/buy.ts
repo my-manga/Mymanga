@@ -27,6 +27,11 @@ export function amazonUrl(isbn: string, tag = amazonTag()): string {
   return `https://www.amazon.ca/s?k=${isbn}${tag ? `&tag=${tag}` : ""}`;
 }
 
+/** Tome sans ISBN connu : la recherche par titre vaut mieux qu'aucun lien. leslibraires.ca ne publie pas de modèle de lien pour ça. */
+export function titleSearch(name: string, tag = amazonTag()): Shop {
+  return { name: "Amazon.ca", url: `https://www.amazon.ca/s?k=${encodeURIComponent(`${name} manga français`)}&i=stripbooks${tag ? `&tag=${tag}` : ""}` };
+}
+
 export type Shop = { name: string; url: string };
 
 /** leslibraires.ca d'abord : c'est la librairie qu'on veut encourager. */

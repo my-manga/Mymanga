@@ -168,6 +168,23 @@ async function findCovers(isbns) {
   return items;
 }
 
+// scripts/endings-lib.ts
+var QUERY = `SELECT DISTINCT ?fr ?volumes WHERE {
+  VALUES ?type { wd:Q21198342 wd:Q8274 wd:Q747381 wd:Q74262765 }
+  ?s wdt:P31 ?type; wdt:P582 ?end; wdt:P2635 ?volumes; rdfs:label ?fr.
+  FILTER(lang(?fr) = "fr" && ?end < NOW()) }`;
+var key = (title) => searchKey(title).replace(/ /g, "");
+function endedEditions(editions, rows) {
+  const totals = new Set(rows.map((r) => `${key(r.fr.value)}|${Number(r.volumes.value)}`));
+  return editions.filter((e) => totals.has(`${key(e.title)}|${e.top}`)).map((e) => e.id);
+}
+async function findEndings(editions) {
+  if (!editions.length) return [];
+  const res = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(QUERY)}`, { headers: { "User-Agent": "catalogue-manga/1.0" }, signal: AbortSignal.timeout(5e4) });
+  if (!res.ok) throw new Error(`Wikidata : ${res.status}`);
+  return endedEditions(editions, (await res.json()).results.bindings);
+}
+
 // scripts/discover-lib.ts
 var PUBLISHERS = [
   [/^glenat( manga| bd)?$/, "Glénat"],
@@ -194,8 +211,8 @@ var PUBLISHERS = [
   [/^omake( manga| books)?$/, "Omake Books"]
 ];
 function publisherName(bnf) {
-  const key = house(bnf);
-  return PUBLISHERS.find(([re]) => re.test(key))?.[1] ?? null;
+  const key2 = house(bnf);
+  return PUBLISHERS.find(([re]) => re.test(key2))?.[1] ?? null;
 }
 
 // scripts/releases-lib.ts
@@ -218,8 +235,8 @@ function findReleases(records, editions, since) {
     const full = named(`${r.setTitle} ${r.subtitle ?? ""}`);
     const fits = full.length ? full : named(r.setTitle);
     if (fits.length !== 1) continue;
-    const key = `${fits[0].id}|${r.number}`;
-    found.set(key, [...found.get(key) ?? [], { edition: fits[0], record: r }]);
+    const key2 = `${fits[0].id}|${r.number}`;
+    found.set(key2, [...found.get(key2) ?? [], { edition: fits[0], record: r }]);
   }
   return [...found.values()].flatMap((hits) => {
     const gap = (h) => h.record.price === null || h.edition.price === null ? Infinity : Math.abs(h.record.price - h.edition.price);
@@ -242,14 +259,14 @@ function detailsOf(records, isbns) {
 // supabase/functions/catalogue/source.ts
 var chunks = (xs, n) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 async function rpc(name, body) {
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const key2 = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/${name}`, {
     method: "POST",
-    headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+    headers: { apikey: key2, authorization: `Bearer ${key2}`, "content-type": "application/json" },
     body: JSON.stringify(body)
   });
   if (!res.ok) throw new Error(`${name} : ${res.status} ${await res.text()}`);
-  return res.json();
+  return res.status === 204 ? null : await res.json();
 }
 async function releases() {
   const editions = await rpc("claim_editions", { wanted: 12 });
@@ -266,12 +283,22 @@ async function covers() {
   const items = await findCovers(await rpc("claim_covers", { wanted: 40 }));
   return items.length ? rpc("save_covers", { items }) : 0;
 }
+async function endings() {
+  const editions = await rpc("claim_endings", {});
+  try {
+    const ids = await findEndings(editions);
+    return ids.length ? await rpc("save_endings", { ids }) : 0;
+  } catch (e) {
+    await rpc("retry_endings", {});
+    throw e;
+  }
+}
 Deno.serve(async () => {
-  const results = await Promise.allSettled([releases(), details(), covers()]);
+  const results = await Promise.allSettled([releases(), details(), covers(), endings()]);
   for (const r of results) if (r.status === "rejected") console.error(r.reason);
   const value = (r) => r.status === "fulfilled" ? r.value : "échec";
-  const [tomes, fiches, couvertures] = results.map(value);
-  const body = { tomes, fiches, couvertures };
+  const [tomes, fiches, couvertures, fins] = results.map(value);
+  const body = { tomes, fiches, couvertures, fins };
   console.log(JSON.stringify(body));
   return Response.json(body, { status: results.every((r) => r.status === "fulfilled") ? 200 : 502 });
 });

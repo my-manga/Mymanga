@@ -26,7 +26,7 @@ export function parseCollection(text: string): { entries: Entry[]; problems: str
     if (!title || !row[OWNED]) continue;
     const parsed = parseRanges(row[OWNED]);
     if (!parsed.ok) { problems.push(`${title} : ${parsed.error}`); continue; }
-    entries.push({ title, slug: slugify(title), edition: row["Édition"] || "Simple", publisher: row["Éditeur"] ?? "", ranges: parsed.ranges });
+    entries.push({ title, slug: slugify(title), edition: (row["Édition"] || "Simple").replace(/^(de \d{4}), \d+ cm$/, "$1") /* anciens exports */, publisher: row["Éditeur"] ?? "", ranges: parsed.ranges });
   }
   return { entries, problems };
 }

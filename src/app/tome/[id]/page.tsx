@@ -3,7 +3,7 @@ import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { followEdition, giveBack, rateVolume, toggleRead, toggleVolume } from "@/app/actions";
-import { Buy, Disclosure } from "@/components/buy";
+import { Buy, BuyByTitle, Disclosure } from "@/components/buy";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Offer } from "@/components/offer";
@@ -169,7 +169,13 @@ export default async function VolumePage({ params }: Props) {
                 )}
                 <Disclosure />
               </div>
-            ) : <p className="mt-1">On n&apos;a pas encore l&apos;ISBN de ce tome.</p>}
+            ) : (
+              <div className="mt-1">
+                <p>On n&apos;a pas encore l&apos;ISBN de ce tome. Vérifie l&apos;édition avant d&apos;acheter.</p>
+                <BuyByTitle name={`${edition.series.title} ${nameOf(v)}`} />
+                <Disclosure />
+              </div>
+            )}
             {offers.length > 0 && (
               <ul className="mt-4">{offers.map((o) => (
                 <li key={o.url}>

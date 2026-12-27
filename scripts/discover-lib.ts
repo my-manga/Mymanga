@@ -52,7 +52,7 @@ const mode = <T>(xs: T[]) => xs.toSorted((a, b) => xs.filter((x) => x === b).len
 
 /**
  * Toutes les éditions fiables d'une série. L'édition courante s'appelle « Simple ».
- * Les autres portent leur année et leur format, par exemple « de 2017, 22 cm ».
+ * Les autres portent leur année, par exemple « de 2017 ».
  * À partir de 28 cm, c'est une BD européenne du même titre.
  */
 export function discoverEditions(title: string, records: BnfRecord[]): Edition[] {
@@ -78,7 +78,7 @@ export function discoverEditions(title: string, records: BnfRecord[]): Edition[]
     if (editions.some((k) => k.setIds.includes(e.setIds[0]!))) continue;
     // Même éditeur, même format, moins de tomes : une réimpression partielle, pas une autre édition.
     if (editions.some((k) => k.publisher === e.publisher && Math.abs(k.height - e.height) <= 1 && (k.name === "Simple" || k.count > e.count))) continue;
-    const name = `de ${year}, ${e.height} cm`;
+    const name = `de ${year}`;
     const taken = new Set(editions.flatMap((k) => k.isbns.map((i) => i.isbn)));
     if (editions.some((k) => k.publisher === e.publisher && k.name === name) || e.isbns.some((i) => taken.has(i.isbn))) continue;
     editions.push({ ...e, name });

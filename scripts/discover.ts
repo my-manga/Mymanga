@@ -8,11 +8,11 @@ import { applyEditions, keyOf, listedOf, load, save } from "./editions-lib";
 /** Vérifie les titres de catalogue/candidats.csv à la BnF et écrit series.csv et isbn.csv, prêts pour `npm run import`. */
 /** Écartées après relecture : autre œuvre du même titre, roman, livre d'illustrations ou édition dont la BnF n'a qu'une partie. */
 const WRONG = new Set([
-  "astro-boy|Panini Manga|de 2005, 18 cm", "black-butler|Kana|de 2022, 27 cm", "black-cat|Panini Manga|de 2020, 27 cm",
-  "chobits|Pika|de 2011, 21 cm", "death-note|Kana|de 2010, 22 cm", "fairy-tail|Nobi nobi !|de 2019, 18 cm", "goblin-slayer|Kurokawa|de 2018, 21 cm",
-  "full-metal-panic|Panini Manga|de 2008, 18 cm", "neon-genesis-evangelion|Glénat|de 2007, 18 cm", "neon-genesis-evangelion|Delcourt/Tonkam|de 2011, 18 cm",
-  "hokuto-no-ken|Crunchyroll Éditions (ex-Kazé)|de 2024, 19 cm", "naruto|Kana|de 2012, 26 cm", "saint-seiya|Kana|de 2024, 18 cm",
-  "saint-seiya|Kurokawa|de 2008, 18 cm", // c'est « The Lost Canvas », proposé sous son vrai titre
+  "astro-boy|Panini Manga|de 2005", "black-butler|Kana|de 2022", "black-cat|Panini Manga|de 2020",
+  "chobits|Pika|de 2011", "death-note|Kana|de 2010", "fairy-tail|Nobi nobi !|de 2019", "goblin-slayer|Kurokawa|de 2018",
+  "full-metal-panic|Panini Manga|de 2008", "neon-genesis-evangelion|Glénat|de 2007", "neon-genesis-evangelion|Delcourt/Tonkam|de 2011",
+  "hokuto-no-ken|Crunchyroll Éditions (ex-Kazé)|de 2024", "naruto|Kana|de 2012", "saint-seiya|Kana|de 2024",
+  "saint-seiya|Kurokawa|de 2008", // c'est « The Lost Canvas », proposé sous son vrai titre
 ]);
 
 /** « Titre BnF » et « Éditeur » précisent la recherche quand la BnF range la série sous un autre nom. */

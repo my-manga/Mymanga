@@ -1,4 +1,4 @@
-import { affiliateId, AMAZON_DISCLOSURE, amazonTag, DISCLOSURE, shops, type Shop } from "@/lib/buy";
+import { affiliateId, AMAZON_DISCLOSURE, amazonTag, DISCLOSURE, shops, titleSearch, type Shop } from "@/lib/buy";
 
 const link = "inline-flex min-h-11 items-center font-bold underline underline-offset-4";
 
@@ -16,6 +16,12 @@ export function ShopLinks({ links, primary = false }: { links: Shop[]; primary?:
 }
 
 export const Buy = ({ isbn, primary }: { isbn: string; primary?: boolean }) => <ShopLinks links={shops(isbn)} primary={primary} />;
+
+/** Quand l'ISBN manque : on le dit, parce qu'une recherche par titre peut montrer une autre édition. */
+export function BuyByTitle({ name }: { name: string }) {
+  const { name: shop, url } = titleSearch(name);
+  return <p><a className={link} href={url} target="_blank" rel="sponsored noopener">Chercher par titre sur {shop}</a></p>;
+}
 
 export function Disclosure() {
   const lines = [affiliateId() || amazonTag() ? DISCLOSURE : null, amazonTag() ? AMAZON_DISCLOSURE : null].filter(Boolean);
