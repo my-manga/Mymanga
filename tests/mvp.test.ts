@@ -16,7 +16,7 @@ describe("CSV de collection", () => {
   it("se réimporte tel quel", () => {
     const csv = collectionToCsv([shelf]);
     expect(csv).toContain('"1 à 3, 5"');
-    expect(csv.trimEnd().split(/\r?\n/).at(-1)).toMatch(/,"?1(, | à )2"?$/);
+    expect(csv.trimEnd().split(/\r?\n/).at(-1)).toMatch(/,"?1(, | à )2"?,$/);
     expect(csv).toContain("4, 6 à 9"); // le tome à venir n'est pas manquant
     const { entries, problems } = parseCollection(csv);
     expect(problems).toEqual([]);

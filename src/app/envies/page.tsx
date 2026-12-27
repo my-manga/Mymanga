@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Mes envies" };
 export default async function WishesPage() {
   const { supabase } = await requireUser();
   const [wishes, share] = await Promise.all([
-    supabase.from("my_wishes").select("*").order("title").order("edition_id").order("number").order("volume_id"),
+    supabase.from("my_wishes").select("*").order("title").order("edition_id").order("number").order("volume_id").order("variant_id", { nullsFirst: true }),
     supabase.from("wish_share").select("token, name").maybeSingle(),
   ]);
   if (wishes.error ?? share.error) throw wishes.error ?? share.error;

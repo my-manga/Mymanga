@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { todayInQuebec } from "@/lib/dates";
+import { toIsbn13 } from "@/lib/isbn";
 import { inRanges, parseRanges } from "@/lib/ranges";
 import { siteUrl } from "@/lib/site";
 import { createClient, createLinkClient, requireUser } from "@/lib/supabase/server";
+import { isKind, KINDS } from "@/lib/versions";
 
 export type FormState = { error?: string; message?: string; email?: string; ranges?: string };
 
@@ -103,12 +105,87 @@ export async function toggleVolume(form: FormData) {
   const volume_id = idOf(form, "volume");
   const edition = idOf(form, "edition");
   // L'intention vient de l'écran affiché : un double clic ne défait pas l'action.
-  const { error } = form.get("owned") === "1"
-    ? await supabase.from("copy").delete().eq("user_id", userId).eq("volume_id", volume_id)
+  const removing = form.get("owned") === "1";
+  if (removing) {
+    const { data, error } = await supabase.from("copy").select("variant_id").eq("user_id", userId).eq("volume_id", volume_id);
+    if (error) throw error;
+    // Un collector ou un double ne part pas d'un seul toucher : la fiche demande lequel retirer.
+    if (data.length > 1 || data.some((c) => c.variant_id)) redirect(`/tome/${volume_id}#versions`);
+  }
+  const { error } = removing
+    ? await supabase.from("copy").delete().eq("user_id", userId).eq("volume_id", volume_id).is("variant_id", null)
     : await addMissing(supabase, userId, [volume_id]);
   if (error) throw error;
   revalidatePath(`/edition/${edition}`);
   revalidatePath(`/tome/${volume_id}`);
+}
+
+/** Une version de plus, ou à la place de l'édition standard qu'on avait cochée faute de mieux. */
+export async function addVersion(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const volume_id = idOf(form, "volume");
+  const variant_id = form.get("variant") ? idOf(form, "variant") : null;
+  const copies = await supabase.from("copy").select("id, variant_id").eq("user_id", userId).eq("volume_id", volume_id).order("id");
+  if (copies.error) throw copies.error;
+  if (!copies.data.some((c) => c.variant_id === variant_id)) { // double clic
+    const standard = form.get("replace") === "1" && copies.data.find((c) => c.variant_id === null);
+    const { error } = standard
+      ? await supabase.from("copy").update({ variant_id }).eq("id", standard.id)
+      : await supabase.from("copy").insert({ user_id: userId, volume_id, variant_id });
+    if (error) throw error;
+  }
+  refreshVersions(volume_id, idOf(form, "edition"));
+}
+
+export async function removeCopy(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("copy").delete().eq("user_id", userId).eq("id", idOf(form, "copy"));
+  if (error) throw error;
+  refreshVersions(idOf(form, "volume"), idOf(form, "edition"));
+}
+
+export async function toggleVersionWish(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const variant_id = idOf(form, "variant");
+  const { error } = form.get("wished") === "1"
+    ? await supabase.from("variant_wish").delete().eq("user_id", userId).eq("variant_id", variant_id)
+    : await supabase.from("variant_wish").upsert({ user_id: userId, variant_id }, { onConflict: "user_id,variant_id", ignoreDuplicates: true });
+  if (error) throw error;
+  refreshVersions(idOf(form, "volume"), idOf(form, "edition"));
+}
+
+/** Sa propre proposition seulement. L'exemplaire reste, en édition standard. */
+export async function withdrawVersion(form: FormData) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("variant").delete().eq("id", idOf(form, "variant"));
+  if (error) throw error;
+  refreshVersions(idOf(form, "volume"), idOf(form, "edition"));
+}
+
+export async function proposeVersion(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const text = (key: string, max: number) => String(form.get(key) ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const kind = form.get("kind");
+  if (!isKind(kind)) return { error: "Choisis le genre de version." };
+  const name = text("name", 60) || KINDS[kind].name;
+  const raw = text("isbn", 20);
+  const isbn = raw ? toIsbn13(raw) : null;
+  if (name.length < 2) return { error: "Donne un nom d'au moins deux lettres." };
+  if (raw && !isbn) return { error: "Cet ISBN est invalide. Recopie les 13 chiffres sous le code-barres, ou laisse la case vide." };
+  const contents = text("contents", 200);
+  const { error } = await supabase.rpc("propose_variant", { volume: idOf(form, "volume"), name, kind, isbn, contents: contents.length > 1 ? contents : null, keep_standard: form.get("both") === "on" });
+  if (error?.hint === "limite") return { error: "Tu as proposé 40 versions ce mois-ci. Réessaie plus tard." };
+  if (error?.hint === "isbn") return { error: "Cet ISBN est déjà celui d'un autre tome ou d'une version au catalogue. Scanne le livre pour la retrouver." };
+  if (error?.code === "23505") return { error: "Tu as déjà proposé cette version. Donne-lui un autre nom si elle est différente." };
+  if (error) throw error;
+  refreshVersions(idOf(form, "volume"), idOf(form, "edition"));
+  return { message: `${name} est dans ta collection.` };
+}
+
+function refreshVersions(volume: number, edition: number) {
+  revalidatePath(`/tome/${volume}`);
+  revalidatePath(`/edition/${edition}`);
+  revalidatePath("/envies");
 }
 
 export async function toggleRead(form: FormData) {
@@ -198,10 +275,11 @@ export async function lend(_: FormState, form: FormData): Promise<FormState> {
   const lent_to = String(form.get("to") ?? "").trim();
   if (!lent_to || lent_to.length > 60) return { error: "Entre un nom de 60 caractères ou moins." };
   // Un seul exemplaire à la fois, même avec des doublons.
-  const { data, error } = await supabase.from("copy").select("id").eq("user_id", userId).eq("volume_id", volume_id).is("lent_to", null).order("id").limit(1);
+  const { data, error } = await supabase.from("copy").select("id").eq("user_id", userId).eq("volume_id", volume_id).is("lent_to", null).order("id");
   if (error) throw error;
-  if (!data[0]) return { error: "Tu n'as pas d'exemplaire à prêter." };
-  const res = await supabase.from("copy").update({ lent_to, lent_on: todayInQuebec() }).eq("id", data[0].id);
+  const copy = data.find((c) => String(c.id) === form.get("copy")) ?? data[0];
+  if (!copy) return { error: "Tu n'as pas d'exemplaire à prêter." };
+  const res = await supabase.from("copy").update({ lent_to, lent_on: todayInQuebec() }).eq("id", copy.id);
   if (res.error) throw res.error;
   revalidatePath(`/tome/${volume_id}`);
   return {};
@@ -289,9 +367,17 @@ export async function editRange(_: FormState, form: FormData): Promise<FormState
     return { message: `${n} tome${n > 1 ? "s" : ""} ${removing ? "à lire" : `lu${n > 1 ? "s" : ""}`}.` };
   }
   const res = removing
-    ? await supabase.from("copy").delete().eq("user_id", userId).in("volume_id", ids)
+    ? await supabase.from("copy").delete().eq("user_id", userId).in("volume_id", ids).is("variant_id", null)
     : await addMissing(supabase, userId, ids);
   if (res.error) throw res.error;
+  if (removing) {
+    const { count, error } = await supabase.from("copy").select("id", { count: "exact", head: true }).eq("user_id", userId).in("volume_id", ids);
+    if (error) throw error;
+    if (count) {
+      revalidatePath(`/edition/${edition}`);
+      return { message: `C'est retiré, sauf ${count === 1 ? "une version spéciale" : `${count} versions spéciales`}. Ouvre la fiche du tome pour l'enlever.` };
+    }
+  }
   revalidatePath(`/edition/${edition}`);
   return { message: `${n} tome${n > 1 ? "s" : ""} ${removing ? "hors de" : "dans"} ta collection.` };
 }

@@ -11,6 +11,7 @@ import { describeExpected, describeQcDate, todayInQuebec } from "@/lib/dates";
 import { span, statusLabel } from "@/lib/series";
 import { similar } from "@/lib/suggest";
 import { viewer } from "@/lib/supabase/server";
+import { KINDS, type Kind } from "@/lib/versions";
 import type { VolumeQc } from "@/lib/types";
 import { RangeForm } from "./range-form";
 
@@ -40,20 +41,21 @@ export default async function EditionPage({ params, searchParams }: Props) {
   const { vue, limite } = await searchParams;
   const view = !userId ? "fiches" : vue === "lecture" || vue === "fiches" ? vue : "tomes";
   const reading = view === "lecture";
-  const [volumes, dates, story, expected] = await Promise.all([
-    supabase.from("volume").select(`id, number, label${userId ? ", copy(id), reading(read_on), wish(volume_id)" : ""}`).eq("edition_id", id).order("number"),
+  const [volumes, dates, story, expected, versions] = await Promise.all([
+    supabase.from("volume").select(`id, number, label${userId ? ", copy(id, variant(id, name, kind)), reading(read_on), wish(volume_id)" : ""}`).eq("edition_id", id).order("number"),
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("edition_id", id),
     supabase.from("edition_story").select("summary, from_publisher, first_year, last_year").eq("edition_id", id).maybeSingle(),
     // Réservée aux comptes : un visiteur ne voit que les vraies dates.
     userId ? supabase.from("expected_next").select("number, expected_on").eq("edition_id", id).maybeSingle() : null,
+    supabase.from("variant").select("id, name, volume!inner(id, number, label)").eq("volume.edition_id", id).order("id"),
   ]);
-  const error = volumes.error ?? dates.error ?? story.error ?? expected?.error;
+  const error = volumes.error ?? dates.error ?? story.error ?? expected?.error ?? versions.error;
   if (error) throw error;
   const qc = new Map((dates.data as VolumeQc[]).map((d) => [d.volume_id, d]));
-  const rows = volumes.data as unknown as { id: number; number: number | null; label: string | null; copy?: object[]; reading?: object[]; wish?: object[] }[];
+  const rows = volumes.data as unknown as { id: number; number: number | null; label: string | null; copy?: { id: number; variant: { id: number; name: string; kind: Kind } | null }[]; reading?: object[]; wish?: object[] }[];
   const list = rows.map((v) => ({
     id: v.id, number: v.number, name: v.label ?? `Tome ${v.number}`, short: v.number ?? "HS",
-    owned: !!v.copy?.length, read: !!v.reading?.length, wished: !!v.wish?.length, qc: qc.get(v.id),
+    owned: !!v.copy?.length, special: v.copy?.find((c) => c.variant)?.variant, onlySpecial: !!v.copy?.length && v.copy.every((c) => c.variant), read: !!v.reading?.length, wished: !!v.wish?.length, qc: qc.get(v.id),
   }));
   const about = story.data as { summary: string | null; from_publisher: boolean; first_year: number | null; last_year: number | null } | null;
   const status = statusLabel(e.status, about?.last_year ?? null, e.series.ended, Number(todayInQuebec().slice(0, 4)), list.length);
@@ -65,6 +67,8 @@ export default async function EditionPage({ params, searchParams }: Props) {
     ["En français", span(about?.first_year ?? null, about?.last_year ?? null, status === "En cours")],
   ] as [string, string | null][]).filter(([, value]) => value);
   const alike = similar(await loadCards().catch(() => []), e.series.id); // un extra : la fiche s'affiche sans
+  const specials = list.filter((v) => v.special).length;
+  const variants = (versions.data as unknown as { id: number; name: string; volume: { id: number; number: number | null; label: string | null } }[]).toSorted((a, b) => (a.volume.number ?? 1e6) - (b.volume.number ?? 1e6));
   const wanted = list.filter((v) => !v.owned && !v.qc?.upcoming);
   const wished = wanted.length > 0 && wanted.every((v) => v.wished);
   const next = Math.floor(Math.max(0, ...rows.map((v) => Number(v.number)))) + 1;
@@ -85,7 +89,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
           <div className="min-w-0 flex-1">
             <h1 className="title leading-tight">{e.series.title}</h1>
             <p className="mt-1 text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}</p>
-            {!userId ? <p className="mt-3 sm:text-lg">{list.length} tome{list.length > 1 && "s"} en français au catalogue.</p> : <><p className="mt-3 mb-3 sm:text-lg">Tu as {list.filter((v) => v.owned).length} des {list.length} tomes au catalogue{list.some((v) => v.read) && ` et tu en as lu ${list.filter((v) => v.read).length}`}.</p>
+            {!userId ? <p className="mt-3 sm:text-lg">{list.length} tome{list.length > 1 && "s"} en français au catalogue.</p> : <><p className="mt-3 mb-3 sm:text-lg">Tu as {list.filter((v) => v.owned).length} des {list.length} tomes au catalogue{specials > 0 && `, dont ${specials} en version spéciale`}{list.some((v) => v.read) && ` et tu en as lu ${list.filter((v) => v.read).length}`}.</p>
             <Shelf numbers={numbered.map((v) => v.number!)} owned={numbered.filter((v) => v.owned).map((v) => v.number!)} upcoming={numbered.filter((v) => v.qc?.upcoming).map((v) => v.number!)} /></>}
           </div>
         </div>
@@ -146,7 +150,10 @@ export default async function EditionPage({ params, searchParams }: Props) {
             {list.map((v) => {
               const face = (
                 <>
-                  <Cover className={!userId || v.owned || (reading && v.read) ? "" : "ghost"} volume={v.id} title={e.series.title} number={v.short} />
+                  <span className="relative block">
+                    <Cover className={!userId || v.owned || (reading && v.read) ? "" : "ghost"} volume={v.id} version={v.onlySpecial ? v.special!.id : null} title={e.series.title} number={v.short} />
+                    {v.special && <span className="absolute inset-x-0 bottom-2 truncate bg-obi px-1 text-center text-xs font-bold text-paper">{KINDS[v.special.kind].short}</span>}
+                  </span>
                   <span className="mt-1.5 flex items-center justify-center gap-1.5 text-sm font-bold tabular-nums">
                     {v.short}
                     {(reading ? v.read : v.owned) && <svg aria-hidden viewBox="0 0 12 12" className={`size-4 rounded-full stroke-paper p-0.5 ${reading ? "bg-obi" : "bg-next"}`}><path d="m2.5 6.3 2.3 2.3 4.7-5" fill="none" strokeWidth="2" /></svg>}
@@ -156,13 +163,13 @@ export default async function EditionPage({ params, searchParams }: Props) {
               );
               return (
                 <li key={v.id}>
-                  {view === "fiches" ? <Link className="block" aria-label={v.name} href={`/tome/${v.id}`}>{face}</Link> : (
+                  {view === "fiches" ? <Link className="block" aria-label={v.special ? `${v.name}, ${v.special.name}` : v.name} href={`/tome/${v.id}`}>{face}</Link> : (
                     <form action={reading ? toggleRead : toggleVolume}>
                       <input type="hidden" name="edition" value={e.id} />
                       <input type="hidden" name="volume" value={v.id} />
                       <input type="hidden" name="owned" value={v.owned ? "1" : "0"} />
                       <input type="hidden" name="read" value={v.read ? "1" : "0"} />
-                      <button aria-pressed={reading ? v.read : v.owned} aria-label={reading ? `${v.name}, lu` : v.name} className="block w-full cursor-pointer">{face}</button>
+                      <button aria-pressed={reading ? v.read : v.owned} aria-label={`${v.name}${v.special ? `, ${v.special.name}` : ""}${reading ? ", lu" : ""}`} className="block w-full cursor-pointer">{face}</button>
                     </form>
                   )}
                 </li>
@@ -170,6 +177,25 @@ export default async function EditionPage({ params, searchParams }: Props) {
             })}
           </ul>
         </section>
+        {variants.length > 0 && (
+          <section>
+            <h2 className="subtitle">Collectors et jaquettes alternatives</h2>
+            <ul className="rail mt-4 pt-1">
+              {variants.map((x) => {
+                const tome = x.volume.label ?? `Tome ${x.volume.number}`;
+                return (
+                  <li key={x.id} className="w-28 shrink-0 snap-start sm:w-32">
+                    <Link className="block" href={`/tome/${x.volume.id}#versions`}>
+                      <Cover version={x.id} title={e.series.title} number={x.volume.number} />
+                      <span className="mt-1.5 block font-bold">{tome}</span>
+                      <span className="block text-sm break-words text-soft">{x.name}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {view === "tomes" && list.length > 0 && (
           <section className="space-y-2">
             <h2 className="font-bold">Le tome {next} est sorti ou annoncé?</h2>

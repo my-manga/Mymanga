@@ -6,12 +6,15 @@ import type { Shelf } from "./types";
 const OWNED = "Tomes possédés";
 export type Entry = { title: string; slug: string; edition: string; publisher: string; ranges: Range[] };
 
-export function collectionToCsv(shelves: Shelf[]): string {
+export type Special = { edition_id: number; number: number | null; name: string };
+
+export function collectionToCsv(shelves: Shelf[], specials: Special[] = []): string {
   return writeCsv([
-    ["Série", "Éditeur", "Édition", OWNED, "Tomes manquants", "Tomes lus"],
+    ["Série", "Éditeur", "Édition", OWNED, "Tomes manquants", "Tomes lus", "Versions spéciales"],
     ...shelves.map((s) => {
       const skip = new Set([...s.owned, ...s.upcoming]);
-      return [s.title, s.publisher, s.edition_name, formatRanges(s.owned, s.numbers), formatRanges(s.numbers.filter((n) => !skip.has(n)), s.numbers), formatRanges(s.read, s.numbers)];
+      return [s.title, s.publisher, s.edition_name, formatRanges(s.owned, s.numbers), formatRanges(s.numbers.filter((n) => !skip.has(n)), s.numbers), formatRanges(s.read, s.numbers),
+        specials.filter((x) => x.edition_id === s.edition_id).map((x) => `${x.number ?? "HS"} (${x.name})`).join(", ")];
     }),
   ]);
 }

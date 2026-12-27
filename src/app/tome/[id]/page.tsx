@@ -13,19 +13,22 @@ import { describeQcDate, formatDay, monthOf, todayInQuebec } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
 import { neighbours, standing } from "@/lib/volume";
+import { listNames, STANDARD, type Version } from "@/lib/versions";
 import { DateForm } from "./date-form";
 import { LendForm } from "./lend-form";
+import { Versions } from "./versions";
 
 type Isbn = { isbn13: string; published_year: number | null; listed_on: string | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null; summary: string | null; cover_hash: string | null };
 type Volume = {
   id: number; number: number | null; label: string | null; volume_isbn: Isbn[];
-  copy?: { id: number; lent_to: string | null; lent_on: string | null; created_at: string }[]; reading?: { read_on: string | null }[]; rating?: { stars: number }[]; wish?: object[];
+  variant: (Version & { variant_wish?: object[] })[];
+  copy?: { id: number; variant_id: number | null; lent_to: string | null; lent_on: string | null; created_at: string }[]; reading?: { read_on: string | null }[]; rating?: { stars: number }[]; wish?: object[];
   edition: { id: number; name: string; status: string; publisher: { name: string }; series: { title: string }; follow?: object[] };
   offer: { price_cents: number | null; url: string; checked_at: string; retailer: { name: string } }[];
 };
 type Sibling = { id: number; number: number | null; label: string | null; copy?: object[]; volume_isbn: { published_year: number | null }[] };
 
-const PRIVATE = ", copy(id, lent_to, lent_on, created_at), reading(read_on), rating(stars), wish(volume_id)";
+const PRIVATE = ", copy(id, variant_id, lent_to, lent_on, created_at), reading(read_on), rating(stars), wish(volume_id)";
 const nameOf = (v: { number: number | null; label: string | null }) => v.label ?? `Tome ${v.number}`;
 const dayOf = (at: string) => formatDay(todayInQuebec(new Date(at)));
 
@@ -35,7 +38,7 @@ type Props = { params: Promise<{ id: string }> };
 const loadVolume = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, v: data as unknown as Volume };
@@ -63,13 +66,18 @@ export default async function VolumePage({ params }: Props) {
   if (error) throw error;
   if (!qc.data) notFound();
   const { edition } = v;
-  const copies = v.copy ?? [];
+  const copies = (v.copy ?? []).toSorted((a, b) => a.id - b.id);
+  const versionOf = (id: number | null) => v.variant.find((x) => x.id === id);
+  const nameOfCopy = (c: { variant_id: number | null }) => versionOf(c.variant_id)?.name ?? STANDARD;
+  const special = copies.some((c) => c.variant_id);
+  /** Sa propre couverture quand on n'a que le collector. */
+  const shown = special && copies.every((c) => c.variant_id) ? copies[0]!.variant_id : null;
   const date = qc.data as VolumeQc;
   const owned = copies.length > 0;
   const read = v.reading?.[0];
   const stars = v.rating?.[0]?.stars ?? 0;
   const isbn = best.data?.isbn13 as string | undefined;
-  const others = v.volume_isbn.filter((i) => i.isbn13 !== isbn);
+  const others = v.volume_isbn.filter((i) => i.isbn13 !== isbn && !v.variant.some((x) => x.isbn13 === i.isbn13));
   const book = [...v.volume_isbn.filter((i) => i.isbn13 === isbn), ...others];
   const fact = <K extends keyof Isbn>(key: K) => book.find((i) => i[key] !== null)?.[key] ?? null;
   // Ces deux marchands ont leurs propres boutons : ici, seulement les prix relevés ailleurs.
@@ -108,7 +116,7 @@ export default async function VolumePage({ params }: Props) {
       <main id="contenu" className="mx-auto max-w-5xl gap-10 px-4 pb-16 md:grid md:grid-cols-[18rem_1fr]">
         <Backdrop volume={v.id} />
         <div>
-          <Cover className="mx-auto w-52 md:w-full" volume={v.id} title={edition.series.title} number={v.number} large eager />
+          <Cover className="mx-auto w-52 md:w-full" volume={v.id} version={shown} title={edition.series.title} number={v.number} large eager />
           <nav aria-label="Tomes voisins" className="mx-auto mt-4 flex max-w-sm justify-between gap-2">
             {previous ? <Link rel="prev" className={step} href={`/tome/${previous.id}`}><Chevron back />{nameOf(previous)}</Link> : <span />}
             {next && <Link rel="next" className={step} href={`/tome/${next.id}`}>{nameOf(next)}<Chevron /></Link>}
@@ -123,15 +131,16 @@ export default async function VolumePage({ params }: Props) {
           <section aria-label="Ta collection" className={`rounded-2xl p-5 ${owned ? "bg-ink text-paper" : "bg-sheet"}`}>
             <p className="subtitle text-2xl">{standing({ volume: v, series, visitor: !userId, upcoming: date.upcoming })}</p>
             {owned && <p className="mt-1">Ajouté le {dayOf(copies[0]!.created_at)}. {read ? `Lu${read.read_on ? `, noté le ${formatDay(read.read_on)}` : ""}.` : "Pas encore lu."}</p>}
+            {(special || copies.length > 1) && <p className="mt-1">{copies.length > 1 ? "Tes exemplaires" : "Ton exemplaire"} : {listNames(copies.map(nameOfCopy))}.</p>}
             {!owned && read && <p className="mt-1">Tu l&apos;as déjà lu.</p>}
             {!owned && date.qc_date_status !== "unknown" && <p className="mt-1">Au Québec : {describeQcDate(date.qc_date, date.qc_date_status)}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
-              <form action={toggleVolume}>
+              {special || copies.length > 1 ? <a className="button-quiet text-ink" href="#versions">Changer ou retirer</a> : <form action={toggleVolume}>
                 <input type="hidden" name="edition" value={edition.id} />
                 <input type="hidden" name="volume" value={v.id} />
                 <input type="hidden" name="owned" value={owned ? "1" : "0"} />
                 <button className={owned ? "button-quiet text-ink" : "button"}>{owned ? "Retirer de ma collection" : "Ajouter à ma collection"}</button>
-              </form>
+              </form>}
               {userId && <form action={toggleRead}>
                 <input type="hidden" name="edition" value={edition.id} />
                 <input type="hidden" name="volume" value={v.id} />
@@ -179,7 +188,7 @@ export default async function VolumePage({ params }: Props) {
                 {others.length > 0 && (
                   <ul className="space-y-2">{others.map((i) => (
                     <li key={i.isbn13}>
-                      <p>Autre version{i.published_year ? `, ${i.published_year}` : ""} ({i.isbn13})</p>
+                      <p>Autre tirage{i.published_year ? `, ${i.published_year}` : ""} ({i.isbn13})</p>
                       <Buy isbn={i.isbn13} />
                     </li>
                   ))}</ul>
@@ -202,6 +211,8 @@ export default async function VolumePage({ params }: Props) {
               ))}</ul>
             )}
           </section>
+
+          <Versions volume={{ id: v.id, edition: edition.id, title: edition.series.title, number: v.number, isbn }} versions={v.variant} copies={copies} wished={v.variant.filter((x) => x.variant_wish?.length).map((x) => x.id)} visitor={!userId} />
 
           {series.length > 1 && <section>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -243,11 +254,11 @@ export default async function VolumePage({ params }: Props) {
                 <form key={c.id} action={giveBack} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                   <input type="hidden" name="volume" value={v.id} />
                   <input type="hidden" name="copy" value={c.id} />
-                  <p className="break-words">Prêté à <strong>{c.lent_to}</strong> le {formatDay(c.lent_on!)}</p>
+                  <p className="break-words">{copies.length > 1 && `${nameOfCopy(c)} : p`}{copies.length === 1 && "P"}rêté à <strong>{c.lent_to}</strong> le {formatDay(c.lent_on!)}</p>
                   <button className="button-quiet">On me l&apos;a rendu</button>
                 </form>
               ))}
-              {copies.some((c) => !c.lent_to) && <LendForm volume={v.id} />}
+              {copies.some((c) => !c.lent_to) && <LendForm volume={v.id} copies={copies.filter((c) => !c.lent_to).map((c) => ({ id: c.id, name: nameOfCopy(c) }))} />}
             </section>
           )}
 
