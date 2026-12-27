@@ -1,37 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { toggleWish } from "@/app/actions";
-import { Buy, BuyByTitle, Disclosure } from "@/components/buy";
-import { Cover } from "@/components/cover";
+import { shareWishes, unshareWishes } from "@/app/actions";
+import { Disclosure } from "@/components/buy";
 import { Header } from "@/components/header";
 import { formatPrice } from "@/components/offer";
-import { formatRanges } from "@/lib/ranges";
+import { ShareLink } from "@/components/share-link";
+import { countWishes, WishList, type Wish } from "@/components/wishes";
+import { wishesOf } from "@/lib/series";
 import { requireUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Mes envies" };
 
-type Wish = { volume_id: number; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; isbn13: string | null; price_cents: number | null; price_from: string | null };
-/** Tous les numéros entre le premier et le dernier : un trou dans la liste doit couper la plage. */
-const every = (ns: number[]) => [...new Set([...ns, ...Array.from({ length: Math.floor(Math.max(...ns) - Math.min(...ns)) + 1 }, (_, i) => Math.floor(Math.min(...ns)) + i)])];
-const nameOf = (w: Wish) => w.label ?? `tome ${w.number}`;
-
-function Remove({ wish }: { wish: Wish }) {
-  return (
-    <form action={toggleWish}>
-      <input type="hidden" name="edition" value={wish.edition_id} />
-      <input type="hidden" name="volume" value={wish.volume_id} />
-      <input type="hidden" name="wished" value="1" />
-      <button className="inline-flex min-h-11 cursor-pointer items-center text-soft underline underline-offset-4 hover:text-ink" aria-label={`Retirer ${wish.title}, ${nameOf(wish)} de mes envies`}>Retirer</button>
-    </form>
-  );
-}
-
 export default async function WishesPage() {
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.from("my_wishes").select("*").order("title").order("edition_id").order("number").order("volume_id");
-  if (error) throw error;
-  const list = data as Wish[];
-  const groups = [...Map.groupBy(list, (w) => w.edition_id).values()];
+  const [wishes, share] = await Promise.all([
+    supabase.from("my_wishes").select("*").order("title").order("edition_id").order("number").order("volume_id"),
+    supabase.from("wish_share").select("token, name").maybeSingle(),
+  ]);
+  if (wishes.error ?? share.error) throw wishes.error ?? share.error;
+  const list = wishes.data as Wish[];
   const priced = list.filter((w) => w.price_cents);
   const total = priced.reduce((sum, w) => sum + w.price_cents!, 0);
   return (
@@ -47,42 +34,31 @@ export default async function WishesPage() {
             </div>
           ) : (
             <>
-              <p className="mt-2 text-lg">{list.length === 1 ? "Un tome" : `${list.length} tomes`} dans {groups.length === 1 ? "une série" : `${groups.length} séries`}. Un tome ajouté à ta collection sort de la liste tout seul.</p>
+              <p className="mt-2 text-lg">{countWishes(list)}. Un tome ajouté à ta collection sort de la liste tout seul.</p>
               {priced.length > 1 && <p className="mt-2">{priced.length === list.length ? `Ces ${list.length} tomes` : `Les ${priced.length} tomes dont on a le prix`} coûtent <strong>{formatPrice(total)}</strong> avant taxes.</p>}
               <Disclosure />
             </>
           )}
         </div>
-        <ul className="rows">
-          {groups.map((group) => {
-            const first = group[0]!;
-            const numbers = group.filter((w) => w.number !== null).map((w) => Number(w.number));
-            return (
-              <li key={first.edition_id} className="row">
-                <Cover volume={first.volume_id} title={first.title} number={first.number} />
-                <div className="min-w-0">
-                  <h2 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={group.length === 1 ? `/tome/${first.volume_id}` : `/edition/${first.edition_id}`}>{first.title}{group.length === 1 && `, ${nameOf(first)}`}</Link></h2>
-                  {first.edition_name !== "Simple" && <p className="text-soft">Édition {first.edition_name}</p>}
-                  {group.length > 1 && <p>{group.length} tomes{numbers.length === group.length && ` : ${formatRanges(numbers, every(numbers))}`}. Commence par le {nameOf(first)}.</p>}
-                  {first.isbn13 ? <Buy isbn={first.isbn13} cents={first.price_cents} from={first.price_from} /> : <BuyByTitle name={`${first.title} ${nameOf(first)}`} />}
-                  {group.length === 1 ? <Remove wish={first} /> : (
-                    <details>
-                      <summary className="min-h-11 cursor-pointer content-center font-bold">Voir les {group.length} tomes</summary>
-                      <ul>
-                        {group.map((w) => (
-                          <li key={w.volume_id} className="flex items-center justify-between gap-4 border-t border-line">
-                            <Link className="inline-flex min-h-11 items-center first-letter:uppercase underline-offset-4 hover:underline" href={`/tome/${w.volume_id}`}>{nameOf(w)}{w.price_cents ? `, ${formatPrice(w.price_cents)}` : ""}</Link>
-                            <Remove wish={w} />
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        {(share.data || list.length > 0) && (
+          <section className="space-y-3 rounded-2xl bg-sheet px-5 py-4">
+            <h2 className="font-bold">{share.data ? "Ta liste est partagée" : "Partager ma liste"}</h2>
+            {share.data ? (
+              <>
+                <p>Toute personne qui a ce lien voit tes envies{share.data.name ? ` et le nom « ${share.data.name} »` : ""}, sans avoir de compte. Le reste de ta collection reste privé.</p>
+                <ShareLink path={`/cadeaux/${share.data.token}`} title={share.data.name ? wishesOf(share.data.name) : "Ma liste d'envies"} />
+                <form action={unshareWishes}><button className="inline-flex min-h-11 cursor-pointer items-center text-soft underline underline-offset-4 hover:text-ink">Arrêter le partage</button></form>
+              </>
+            ) : (
+              <form action={shareWishes} className="space-y-3">
+                <p>Crée un lien à envoyer à tes proches pour une fête ou Noël. Ils verront seulement tes envies, sans avoir de compte.</p>
+                <label className="block"><span className="mb-1 block">Prénom à afficher, si tu veux</span><input className="field bg-paper" name="name" maxLength={40} autoComplete="off" /></label>
+                <button className="button">Créer le lien</button>
+              </form>
+            )}
+          </section>
+        )}
+        <WishList list={list} />
       </main>
     </>
   );

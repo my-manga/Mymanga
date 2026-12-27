@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { statusLabel, span } from "@/lib/series";
+import { statusLabel, span, wishesOf } from "@/lib/series";
 import { tidySummary } from "../scripts/bnf-lib";
 import { importCatalogue } from "../scripts/import-lib";
 import { matchSeries } from "../scripts/series-lib";
@@ -31,6 +31,8 @@ describe("Wikidata", () => {
     expect(match("Berserk, saison 2", ["Kentaro Miura"])?.started).toBe(1989);
   });
 });
+
+it("accorde le titre du partage", () => expect(["Marie", "Élise", "Alex"].map(wishesOf)).toEqual(["Les envies de Marie", "Les envies d'Élise", "Les envies d'Alex"]));
 
 it("nettoie le résumé de l'éditeur", () => {
   expect(tidySummary("<p>Votre épicier est un assassin.Shin affronte un ennemi !Que faire ?</p>")).toBe("Votre épicier est un assassin. Shin affronte un ennemi ! Que faire ?");
@@ -98,5 +100,24 @@ describe("base", () => {
     expect(await rows("select * from my_wishes")).toEqual([]);
     await t.as("anon");
     await expect(rows("select * from my_wishes")).rejects.toThrow(/permission denied/);
+  });
+
+  it("partage mes envies par un lien secret, et rien d'autre", async () => {
+    await t.as("authenticated", ALICE);
+    const [mine] = await rows(`insert into wish_share (user_id, name) values ('${ALICE}', 'Alice') returning token`);
+    await expect(rows(`update wish_share set token = '${ALICE}'`)).rejects.toThrow(/permission denied/);
+    await t.as("authenticated", BOB);
+    expect(await rows("select * from wish_share")).toEqual([]);
+    await t.as("anon");
+    await expect(rows("select * from wish_share")).rejects.toThrow(/permission denied/);
+    const open = async (token: unknown) => (await rows("select shared_wishes($1) as s", [token]))[0]!.s as { name: string; wishes: object[] } | null;
+    const seen = (await open(mine!.token))!;
+    expect([seen.name, seen.wishes.length]).toEqual(["Alice", 2]); // le tome acheté n'y est plus
+    expect(Object.keys(seen.wishes[0]!).sort()).toEqual(["edition_id", "edition_name", "isbn13", "label", "number", "price_cents", "price_from", "title", "volume_id"]);
+    expect(await open(BOB)).toBeNull();
+    await t.as("authenticated", ALICE);
+    await rows("delete from wish_share");
+    await t.as("anon");
+    expect(await open(mine!.token)).toBeNull();
   });
 });

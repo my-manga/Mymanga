@@ -105,6 +105,22 @@ export async function toggleWish(form: FormData) {
   revalidatePath("/envies");
 }
 
+export async function shareWishes(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const name = String(form.get("name") ?? "").trim().slice(0, 40) || null;
+  const { error } = await supabase.from("wish_share").upsert({ user_id: userId, name }, { onConflict: "user_id" });
+  if (error) throw error;
+  revalidatePath("/envies");
+}
+
+/** L'ancien lien ne marchera plus jamais : un nouveau partage tire un autre jeton. */
+export async function unshareWishes() {
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("wish_share").delete().eq("user_id", userId);
+  if (error) throw error;
+  revalidatePath("/envies");
+}
+
 /** Toute la série d'un coup : les tomes parus que je n'ai pas. */
 export async function toggleSeriesWish(form: FormData) {
   const { supabase, userId } = await requireUser();
