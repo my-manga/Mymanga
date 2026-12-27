@@ -101,6 +101,7 @@ async function retry(job, tries = 3) {
 
 // scripts/covers-lib.ts
 var BNF = "https://openapi.bnf.fr/couverture/image/image/recupererImage?couverture=1&taille=originale&largeur=60&hauteur=90&EAN=";
+var INVENTAIRE = "https://inventaire.io";
 var get = (url) => fetch(url, { headers: { "User-Agent": "catalogue-manga/1.0" }, signal: AbortSignal.timeout(2e4) });
 async function missingAtBnf(isbn) {
   const res = await get(BNF + isbn);
@@ -109,15 +110,30 @@ async function missingAtBnf(isbn) {
   if (res.status !== 500) throw new Error(`BnF : ${res.status}`);
   return true;
 }
-var looksLikeCover = ({ width, height }) => !!width && !!height && width >= 180 && height / width >= 1.25 && height / width <= 1.8;
-var coverIds = (books) => Object.entries(books).flatMap(([key, book]) => {
-  const id = /\/b\/id\/(\d+)-/.exec(book.thumbnail_url ?? "")?.[1];
-  return id ? [{ isbn: key.replace("ISBN:", ""), cover: Number(id) }] : [];
+function webpSize(b) {
+  const text = (from) => String.fromCharCode(...b.subarray(from, from + 4));
+  if (b.length < 30 || text(0) !== "RIFF" || text(8) !== "WEBP") return null;
+  const u16 = (i) => b[i] | b[i + 1] << 8;
+  switch (text(12)) {
+    case "VP8 ":
+      return { width: u16(26) & 16383, height: u16(28) & 16383 };
+    case "VP8X":
+      return { width: 1 + (u16(24) | b[26] << 16), height: 1 + (u16(27) | b[29] << 16) };
+    case "VP8L":
+      return { width: 1 + (u16(21) & 16383), height: 1 + (u16(22) >> 6 | (b[24] & 15) << 10) };
+    default:
+      return null;
+  }
+}
+var looksLikeCover = (size) => !!size && size.width >= 120 && size.height / size.width >= 1.25 && size.height / size.width <= 1.8;
+var coverHashes = (isbns, { entities = {}, redirects = {} }) => isbns.flatMap((isbn) => {
+  const cover = /^\/img\/entities\/([0-9a-f]{40})$/.exec(entities[redirects[`isbn:${isbn}`] ?? `isbn:${isbn}`]?.image?.url ?? "")?.[1];
+  return cover ? [{ isbn, cover }] : [];
 });
 async function findCovers(isbns) {
-  const retry2 = [];
+  const items = [];
   const again = (isbn) => {
-    retry2.push({ isbn, cover: null });
+    items.push({ isbn, cover: null });
   };
   const missing = [];
   for (let i = 0; i < isbns.length; i += 10)
@@ -128,27 +144,28 @@ async function findCovers(isbns) {
         again(isbn);
       }
     }));
-  if (!missing.length) return retry2;
+  if (!missing.length) return items;
   let known;
   try {
-    const res = await get(`https://openlibrary.org/api/books?format=json&jscmd=viewapi&bibkeys=${missing.map((i) => `ISBN:${i}`).join(",")}`);
-    if (!res.ok) throw new Error(`Open Library : ${res.status}`);
-    known = coverIds(await res.json());
+    const res = await get(`${INVENTAIRE}/api/entities?action=by-uris&uris=${missing.map((i) => `isbn:${i}`).join("|")}`);
+    if (!res.ok) throw new Error(`Inventaire : ${res.status}`);
+    known = coverHashes(missing, await res.json());
   } catch (e) {
     console.error(e);
     missing.forEach(again);
-    return retry2;
+    return items;
   }
-  const found = await Promise.all(known.map(async ({ isbn, cover }) => {
-    try {
-      const res = await get(`https://covers.openlibrary.org/b/id/${cover}.json`);
-      if (!res.ok) throw new Error(`${res.status}`);
-      return looksLikeCover(await res.json()) ? [{ isbn, cover }] : [];
-    } catch {
-      return [{ isbn, cover: null }];
-    }
-  }));
-  return [...retry2, ...found.flat()];
+  for (let i = 0; i < known.length; i += 3)
+    await Promise.all(known.slice(i, i + 3).map(async ({ isbn, cover }) => {
+      try {
+        const res = await get(`${INVENTAIRE}/img/entities/300x450/${cover}`);
+        if (!res.ok) throw new Error(`${res.status}`);
+        if (looksLikeCover(webpSize(new Uint8Array(await res.arrayBuffer())))) items.push({ isbn, cover });
+      } catch {
+        again(isbn);
+      }
+    }));
+  return items;
 }
 
 // scripts/discover-lib.ts

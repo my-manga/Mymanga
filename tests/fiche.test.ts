@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BnfRecord } from "../scripts/bnf-lib";
 import { parseRecords } from "../scripts/bnf-lib";
-import { coverIds, looksLikeCover } from "../scripts/covers-lib";
+import { coverHashes, looksLikeCover, webpSize } from "../scripts/covers-lib";
 import { importCatalogue } from "../scripts/import-lib";
 import { detailsOf, findReleases, nextNumbers, type Known } from "../scripts/releases-lib";
 import { toIsbn10, toIsbn13 } from "../src/lib/isbn";
@@ -47,10 +47,17 @@ it("retrouve l'ancien ISBN d'un vieux tome", () => {
   expect(toIsbn13("272343480X")).toBe("9782723434805");
 });
 
-it("ne prend chez Open Library que de vraies couvertures", () => {
-  expect(coverIds({ "ISBN:9782723451307": { thumbnail_url: "https://covers.openlibrary.org/b/id/11272828-S.jpg" }, "ISBN:9782505067436": {} })).toEqual([{ isbn: "9782723451307", cover: 11272828 }]);
-  const sizes = [[307, 475], [1502, 2449], [320, 220], [60, 90], [null, null]] as const;
-  expect(sizes.map(([width, height]) => looksLikeCover({ width, height }))).toEqual([true, true, false, false, false]);
+it("ne prend chez Inventaire que de vraies couvertures", () => {
+  const cover = "9190c3918da026026f647b69157afdbeb90f7fef";
+  expect(coverHashes(["9782723448147", "9782505067436", "9782871294429"], {
+    entities: { "inv:1": { image: { url: `/img/entities/${cover}` } }, "isbn:9782505067436": { image: { url: "https://ailleurs.example/x.jpg" } } },
+    redirects: { "isbn:9782723448147": "inv:1" },
+  })).toEqual([{ isbn: "9782723448147", cover }]);
+  // En-têtes de deux vraies images : un tome de Berserk, et une image en largeur.
+  const head = (hex: string) => Uint8Array.from(Buffer.from(hex, "hex"));
+  const [book, wide] = ["52494646969300005745425056503820 8a93000010780 19d012a4a01c2013e69", "524946466ebe000057454250565038 2062be0000b0fa019d012af40170013e6d"].map((h) => webpSize(head(h.replaceAll(" ", ""))));
+  expect([book, wide, webpSize(new Uint8Array(40))]).toEqual([{ width: 330, height: 450 }, { width: 500, height: 368 }, null]);
+  expect([book!, wide!, null].map(looksLikeCover)).toEqual([true, false, false]);
 });
 
 describe("place du tome dans la série", () => {
@@ -116,7 +123,7 @@ describe("base", () => {
     await t.db.exec("set role service_role");
     const claim = async () => (await rows("select * from claim_covers(60)")).length;
     expect([await claim(), await claim()]).toEqual([4, 0]);
-    expect(await rows("select save_covers($1) as n", [JSON.stringify([{ isbn: "9782344071137", cover: 42 }, { isbn: "9782344065662", cover: null }])])).toEqual([{ n: 1 }]);
+    expect(await rows("select save_covers($1) as n", [JSON.stringify([{ isbn: "9782344071137", cover: "a".repeat(40) }, { isbn: "9782344065662", cover: null }])])).toEqual([{ n: 1 }]);
     await t.db.exec("reset role; update volume_isbn set cover_tried_at = cover_tried_at - interval '1 day' - interval '1 minute'; set role service_role");
     expect(await rows("select * from claim_covers(60)")).toEqual([{ claim_covers: "9782344065662" }]);
     await t.db.exec("reset role");
