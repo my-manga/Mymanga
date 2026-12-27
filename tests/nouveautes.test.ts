@@ -83,7 +83,7 @@ it("n'estime que les rythmes fiables", async () => {
   await rows(`update volume_isbn set listed_on = '${ago(300)}' where isbn13 = '9782723470346'`);
   expect(await expected()).toEqual([]);
   await t.as("anon");
-  expect(await expected()).toEqual([]); // lisible sans compte
+  await expect(expected()).rejects.toThrow(/permission denied/); // réservée aux comptes
 });
 
 it("lit la date d'entrée dans la notice", () => {
