@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Bell } from "./bell";
 import { KeepOffline } from "./offline";
 
 const TABS = [
@@ -34,9 +35,9 @@ export function Header({ guest = false }: { guest?: boolean }) {
             </Link>
           ))}
         </nav>
-        {guest ? <Link className="button ml-2 shrink-0" href="/connexion">Se connecter</Link> : <Link href="/compte" aria-label="Compte" aria-current={path === "/compte" ? "page" : undefined} className="-mr-2 grid size-11 place-items-center rounded-full text-soft hover:text-ink aria-[current=page]:text-next">
+        {guest ? <Link className="button ml-2 shrink-0" href="/connexion">Se connecter</Link> : <><Bell /><Link href="/compte" aria-label="Compte" aria-current={path === "/compte" ? "page" : undefined} className="-mr-2 grid size-11 place-items-center rounded-full text-soft hover:text-ink aria-[current=page]:text-next">
           <svg aria-hidden viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"><path d={ACCOUNT} /></svg>
-        </Link>}
+        </Link></>}
       </header>
     </>
   );

@@ -57,6 +57,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
             <nav aria-label="Mes listes" className="mt-4 flex flex-wrap gap-2">
               {unread > 0 && <Link className="button-quiet" href="/lecture">À lire ({unread})</Link>}
               <Link className="button-quiet" href="/envies">Mes envies{wishes.count! > 0 && ` (${wishes.count})`}</Link>
+              <Link className="button-quiet" href="/suggestions">Suggestions</Link>
               {loans.count! > 0 && <Link className="button-quiet" href="/prets">Prêtés ({loans.count})</Link>}
             </nav>
 
