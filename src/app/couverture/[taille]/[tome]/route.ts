@@ -32,7 +32,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
   let failed = false;
   const deadline = AbortSignal.timeout(8000); // pour tous les essais ensemble
   const books = data.toSorted((a, b) => ids.indexOf(String(a.volume_id)) - ids.indexOf(String(b.volume_id)));
-  for (const { isbn13 } of books.slice(0, 6)) {
+  // Un numéro Open Library veut dire que la BnF n'a pas l'image : inutile de la lui redemander.
+  for (const { isbn13 } of books.filter((b) => b.cover_id === null).slice(0, 6)) {
     try {
       const res = await fetch(`${BNF}?EAN=${isbn13}&couverture=1&taille=originale&${size}`, { signal: deadline, ...kept(90) });
       const type = res.headers.get("content-type") ?? "";
