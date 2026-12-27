@@ -2,24 +2,26 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addNextVolume, followEdition, toggleRead, toggleSeriesWish, toggleVolume, unfollowEdition } from "@/app/actions";
+import { addNextVolume, followEdition, toggleNotify, toggleRead, toggleSeriesWish, toggleVolume, unfollowEdition } from "@/app/actions";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Shelf } from "@/components/shelf";
+import { loadCards } from "@/lib/cards";
 import { describeExpected, describeQcDate, todayInQuebec } from "@/lib/dates";
 import { span, statusLabel } from "@/lib/series";
+import { similar } from "@/lib/suggest";
 import { viewer } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
 import { RangeForm } from "./range-form";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string | string[]; limite?: string | string[] }> };
-type Edition = { id: number; name: string; status: string; publisher: { name: string }; series: { title: string; audience: string | null; genres: string[]; origin: string | null; started: number | null; ended: number | null }; follow?: { edition_id: number }[] };
+type Edition = { id: number; name: string; status: string; publisher: { name: string }; series: { id: number; title: string; audience: string | null; genres: string[]; origin: string | null; started: number | null; ended: number | null }; follow?: { notify: boolean }[] };
 
 /** Partagée entre la page et ses métadonnées : une seule requête. */
 const loadEdition = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("edition").select(`id, name, status, publisher(name), series(title, audience, genres, origin, started, ended)${userId ? ", follow(edition_id)" : ""}`).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("edition").select(`id, name, status, publisher(name), series(id, title, audience, genres, origin, started, ended)${userId ? ", follow(notify)" : ""}`).eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, e: data as unknown as Edition };
@@ -62,6 +64,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
     [`Parution ${e.series.origin ? "en Corée du Sud" : "au Japon"}`, span(e.series.started, e.series.ended, !e.series.ended)],
     ["En français", span(about?.first_year ?? null, about?.last_year ?? null, status === "En cours")],
   ] as [string, string | null][]).filter(([, value]) => value);
+  const alike = similar(await loadCards().catch(() => []), e.series.id); // un extra : la fiche s'affiche sans
   const wanted = list.filter((v) => !v.owned && !v.qc?.upcoming);
   const wished = wanted.length > 0 && wanted.every((v) => v.wished);
   const next = Math.floor(Math.max(0, ...rows.map((v) => Number(v.number)))) + 1;
@@ -178,6 +181,29 @@ export default async function EditionPage({ params, searchParams }: Props) {
               <button className="button-quiet">Ajouter le tome {next} au catalogue</button>
             </form>
           </section>
+        )}
+        {alike.length > 0 && (
+          <section>
+            <h2 className="subtitle">Dans le même esprit</h2>
+            <ul className="rail">
+              {alike.map(({ card, author, shared }) => (
+                <li key={card.series_id} className="w-28 shrink-0 snap-start sm:w-32">
+                  <Link className="group block" href={`/edition/${card.edition_id}`}>
+                    <Cover volume={card.volume_id} title={card.title} number={1} />
+                    <span className="mt-2 block truncate font-bold group-hover:underline">{card.title}</span>
+                    <span className="block text-sm text-soft">{author ? "Même auteur" : shared.slice(0, 2).join(", ")}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {!!e.follow?.length && (
+          <form action={toggleNotify}>
+            <input type="hidden" name="edition" value={e.id} />
+            <input type="hidden" name="notify" value={e.follow[0]!.notify ? "1" : "0"} />
+            <button className="button-quiet">{e.follow[0]!.notify ? "Couper les alertes" : "Remettre les alertes"}</button>
+          </form>
         )}
         {!!e.follow?.length && !list.some((v) => v.owned) && (
           <form action={unfollowEdition}>

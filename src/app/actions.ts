@@ -68,6 +68,36 @@ export async function unfollowEdition(form: FormData) {
   redirect("/collection");
 }
 
+/** Coupe ou remet les alertes d'une série, dans le site comme par courriel. */
+export async function toggleNotify(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const edition_id = idOf(form, "edition");
+  const { error } = await supabase.from("follow").update({ notify: form.get("notify") !== "1" }).eq("user_id", userId).eq("edition_id", edition_id);
+  if (error) throw error;
+  revalidatePath(`/edition/${edition_id}`);
+}
+
+/** Sans rafraîchir la page : les nouvelles restent en évidence le temps de les lire. */
+export async function markAlertsSeen() {
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("alert_seen").upsert({ user_id: userId, seen_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) throw error;
+}
+
+export async function hideSuggestion(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("suggestion_hidden").upsert({ user_id: userId, series_id: idOf(form, "series") }, { onConflict: "user_id,series_id", ignoreDuplicates: true });
+  if (error) throw error;
+  revalidatePath("/suggestions");
+}
+
+export async function restoreSuggestions() {
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("suggestion_hidden").delete().eq("user_id", userId);
+  if (error) throw error;
+  revalidatePath("/suggestions");
+}
+
 export async function toggleVolume(form: FormData) {
   const { supabase, userId } = await requireUser();
   const volume_id = idOf(form, "volume");
