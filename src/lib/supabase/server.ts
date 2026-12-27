@@ -27,6 +27,13 @@ export function createLinkClient() {
   return createPlainClient(url, key, { auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 }
 
+/** Pour les pages publiques : userId est null chez un visiteur. */
+export async function viewer() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return { supabase, userId: data?.claims.sub ?? null };
+}
+
 /** À appeler dans chaque page et action privée : proxy.ts ne sert pas de barrière de sécurité. */
 export async function requireUser() {
   const supabase = await createClient();

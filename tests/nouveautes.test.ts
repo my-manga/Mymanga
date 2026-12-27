@@ -32,6 +32,8 @@ it("liste les tomes arrivés depuis six mois, avec ce que je possède", async ()
   expect((await rows("select 1 from new_volumes where owned or followed")).length).toBe(0);
   await t.as("anon");
   await expect(rows("select * from new_volumes")).rejects.toThrow(/permission denied/);
+  // La page publique, elle, ne voit que le catalogue.
+  expect(await rows("select title, number::int from new_releases order by seen_on desc")).toEqual([{ title: "Bleach", number: 10 }, { title: "Naruto", number: 5 }, { title: "Bleach", number: 9 }]);
 });
 
 it("annonce le tome suivant des séries actives, puis laisse place à ma date", async () => {

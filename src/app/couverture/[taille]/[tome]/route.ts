@@ -4,6 +4,8 @@ import { supabaseEnv } from "@/lib/supabase/env";
 const SIZES: Record<string, string> = { petite: "largeur=240&hauteur=360", grande: "largeur=600&hauteur=900" };
 const BNF = "https://openapi.bnf.fr/couverture/image/image/recupererImage";
 const DAY = 86_400;
+/** Le CDN se vide à chaque déploiement, pas ce cache-ci : ni la base ni la BnF ne sont relancées pour rien. */
+const kept = (days: number): RequestInit => ({ cache: "force-cache", next: { revalidate: days * DAY } });
 /** Image vide : la couverture dessinée par la page reste visible dessous, sans script ni icône brisée. */
 const EMPTY = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"/>';
 
@@ -21,7 +23,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
   if (!size || !/^\d{1,15}(-\d{1,15}){0,2}$/.test(tome)) return new Response(null, { status: 404 });
   const ids = tome.split("-");
   const { url, key } = supabaseEnv();
-  const { data, error } = await createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data, error } = await createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, ...kept(1) }) } })
     .from("volume_isbn").select("volume_id, isbn13").in("volume_id", ids).order("published_year", { ascending: false, nullsFirst: false }).limit(12);
   if (error) return reply(EMPTY, "image/svg+xml", 300);
 
@@ -29,7 +31,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
   const deadline = AbortSignal.timeout(8000); // pour tous les essais ensemble
   for (const { isbn13 } of data.toSorted((a, b) => ids.indexOf(String(a.volume_id)) - ids.indexOf(String(b.volume_id))).slice(0, 6)) {
     try {
-      const res = await fetch(`${BNF}?EAN=${isbn13}&couverture=1&taille=originale&${size}`, { signal: deadline, cache: "no-store" });
+      const res = await fetch(`${BNF}?EAN=${isbn13}&couverture=1&taille=originale&${size}`, { signal: deadline, ...kept(90) });
       const type = res.headers.get("content-type") ?? "";
       if (res.ok && /^image\/(jpeg|png|webp)/.test(type)) return reply(await res.arrayBuffer(), type, 90 * DAY);
       // La BnF répond 500 quand la notice n'a pas d'image : on essaie l'ISBN suivant.

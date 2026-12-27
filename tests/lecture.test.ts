@@ -57,3 +57,22 @@ it("garde un prêt privé et complet", async () => {
 it("donne la date du Québec, pas celle du serveur", () => {
   expect(todayInQuebec(new Date("2026-12-26T03:00:00Z"))).toBe("2026-12-25");
 });
+
+it("marque comme lus une plage, une série, puis toute la collection, sans toucher aux dates", async () => {
+  await t.as("postgres");
+  const own = async (n: string) => Number((await rows(`select count(*) from reading where user_id = '${BOB}' and volume_id in ${vol("Bleach", n)}`))[0]!.count);
+  const [{ id }] = await rows("select e.id from edition e join series s on s.id = e.series_id where s.title = 'Bleach'") as [{ id: number }];
+  await t.as("authenticated", BOB);
+  await rows(`insert into copy (user_id, volume_id) select '${BOB}', x.id from ${vol("Bleach", "1,2,3,4")} x`);
+  await rows(`insert into copy (user_id, volume_id) select '${BOB}', x.id from ${vol("Bleach", "1")} x`); // doublon
+  await rows(`insert into reading (user_id, volume_id, read_on) select '${BOB}', x.id, '2026-12-01' from ${vol("Bleach", "1")} x`);
+  const mark = async (arg: string) => (await rows(`select mark_read(${arg}) n`))[0]!.n;
+  expect(await mark(`'[{"edition": ${id}, "from": 1, "to": 2}]'`)).toBe(1);
+  expect(await mark(`'[{"edition": ${id}, "from": 9, "to": 10}]'`)).toBe(0); // pas à moi : pas marqués
+  expect(await own("1,2,3,4")).toBe(2);
+  expect(await mark(`'[{"edition": ${id}}]'`)).toBe(2);
+  expect(await mark("")).toBe(0);
+  expect(await rows(`select read_on::text from reading where user_id = '${BOB}' and volume_id in ${vol("Bleach", "1")}`)).toEqual([{ read_on: "2026-12-01" }]);
+  await t.as("anon");
+  await expect(mark("")).rejects.toThrow(/permission denied/);
+});

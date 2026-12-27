@@ -4,24 +4,24 @@ import Link from "next/link";
 import { followEdition, requestSeries } from "@/app/actions";
 import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
-import { requireUser } from "@/lib/supabase/server";
+import { viewer } from "@/lib/supabase/server";
 import { searchKey } from "@/lib/text";
 
-export const metadata: Metadata = { title: "Catalogue" };
+export const metadata: Metadata = { title: "Catalogue de mangas en français", description: "Toutes les séries et éditions françaises : nombre de tomes, couvertures et liens d'achat au Québec.", alternates: { canonical: "/catalogue" } };
 const PAGE = 50;
 const MAX = 1000;
 
-type Row = { id: number; name: string; publisher: { name: string }; series: { title: string }; volume: { count: number }[]; cover: { id: number; number: number | null }[]; follow: { edition_id: number }[] };
+type Row = { id: number; name: string; publisher: { name: string }; series: { title: string }; volume: { count: number }[]; cover: { id: number; number: number | null }[]; follow?: { edition_id: number }[] };
 
 export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; n?: string | string[]; demande?: string | string[] }> }) {
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await viewer();
   const { q, n, demande } = await searchParams;
   const query = typeof q === "string" ? q : "";
   const limit = Math.min(Math.max(Math.trunc(Number(n)) || PAGE, PAGE), MAX);
   // searchKey ne garde que lettres, chiffres et espaces : aucun joker ILIKE ne passe.
   // Chaque mot doit être présent, pas forcément à la suite : « kaiju 8 » trouve « Kaiju n° 8 ».
   let search = supabase.from("edition")
-    .select("id, name, publisher(name), series!inner(title, search_key), volume(count), cover:volume(id, number), follow(edition_id)")
+    .select(`id, name, publisher(name), series!inner(title, search_key), volume(count), cover:volume(id, number)${userId ? ", follow(edition_id)" : ""}`)
     .order("number", { referencedTable: "cover", ascending: false, nullsFirst: false }).limit(3, { referencedTable: "cover" })
     .order("series(title)").order("id").limit(limit + 1);
   for (const word of searchKey(query).split(" ").filter(Boolean).slice(0, 8)) {
@@ -33,8 +33,8 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <Header />
-      <main className="mx-auto max-w-3xl px-4 pb-16">
+      <Header guest={!userId} />
+      <main id="contenu" className="mx-auto max-w-3xl px-4 pb-16">
         <h1 className="title">Catalogue</h1>
         <Form action="/catalogue" className="mt-5 flex gap-2">
           <label className="sr-only" htmlFor="q">Titre de la série</label>
@@ -53,10 +53,10 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
             <li key={e.id} className="row">
               <Cover volume={e.cover.map((v) => v.id)} title={e.series.title} />
               <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-bold">{e.series.title}</h2>
-                <p className="text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}, {e.volume[0]?.count ?? 0} tomes</p>
+                <h2 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/edition/${e.id}`}>{e.series.title}</Link></h2>
+                <p className="text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}, {e.volume[0]?.count ?? 0} tome{(e.volume[0]?.count ?? 0) > 1 && "s"}</p>
               </div>
-              {e.follow.length ? <Link className="button-quiet shrink-0" href={`/edition/${e.id}`}>Mes tomes</Link> : (
+              {e.follow?.length ? <Link className="button-quiet shrink-0" href={`/edition/${e.id}`}>Mes tomes</Link> : (
                 <form action={followEdition}>
                   <input type="hidden" name="edition" value={e.id} />
                   <button className="button shrink-0">Suivre<span className="sr-only"> {e.series.title}</span></button>

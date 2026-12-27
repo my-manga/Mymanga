@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addNextVolume, followEdition, toggleRead, toggleVolume, unfollowEdition } from "@/app/actions";
@@ -6,36 +7,49 @@ import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Shelf } from "@/components/shelf";
 import { describeQcDate } from "@/lib/dates";
-import { requireUser } from "@/lib/supabase/server";
+import { viewer } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
 import { RangeForm } from "./range-form";
 
-export const metadata: Metadata = { title: "Mes tomes" };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string | string[]; limite?: string | string[] }> };
+type Edition = { id: number; name: string; publisher: { name: string }; series: { title: string }; follow?: { edition_id: number }[] };
 
-type Edition = { id: number; name: string; publisher: { name: string }; series: { title: string }; follow: { edition_id: number }[] };
-
-export default async function EditionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string | string[]; limite?: string | string[] }> }) {
-  const { supabase } = await requireUser();
-  const { id } = await params;
-  const { vue, limite } = await searchParams;
-  const view = vue === "lecture" || vue === "fiches" ? vue : "tomes";
-  const reading = view === "lecture";
+/** Partagée entre la page et ses métadonnées : une seule requête. */
+const loadEdition = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
-  const [edition, volumes, dates] = await Promise.all([
-    supabase.from("edition").select("id, name, publisher(name), series(title), follow(edition_id)").eq("id", id).maybeSingle(),
-    supabase.from("volume").select("id, number, label, copy(id), reading(read_on)").eq("edition_id", id).order("number"),
+  const { supabase, userId } = await viewer();
+  const { data, error } = await supabase.from("edition").select(`id, name, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}`).eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!data) notFound();
+  return { supabase, userId, e: data as unknown as Edition };
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const { e } = await loadEdition(id);
+  const title = `${e.series.title}${e.name === "Simple" ? "" : `, édition ${e.name}`}`;
+  return { title, description: `Tous les tomes de ${title} (${e.publisher.name}) : couvertures, dates et liens d'achat au Québec.`, alternates: { canonical: `/edition/${id}` } };
+}
+
+export default async function EditionPage({ params, searchParams }: Props) {
+  const { id } = await params;
+  const { supabase, userId, e } = await loadEdition(id);
+  const { vue, limite } = await searchParams;
+  const view = !userId ? "fiches" : vue === "lecture" || vue === "fiches" ? vue : "tomes";
+  const reading = view === "lecture";
+  const [volumes, dates] = await Promise.all([
+    supabase.from("volume").select(`id, number, label${userId ? ", copy(id), reading(read_on)" : ""}`).eq("edition_id", id).order("number"),
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("edition_id", id),
   ]);
-  const error = edition.error ?? volumes.error ?? dates.error;
+  const error = volumes.error ?? dates.error;
   if (error) throw error;
-  if (!edition.data) notFound();
-  const e = edition.data as unknown as Edition;
   const qc = new Map((dates.data as VolumeQc[]).map((d) => [d.volume_id, d]));
-  const list = volumes.data!.map((v) => ({
-    id: v.id as number, number: v.number as number | null, name: v.label ?? `Tome ${v.number}`, short: v.number ?? "HS",
-    owned: v.copy.length > 0, read: v.reading.length > 0, qc: qc.get(v.id),
+  const rows = volumes.data as unknown as { id: number; number: number | null; label: string | null; copy?: object[]; reading?: object[] }[];
+  const list = rows.map((v) => ({
+    id: v.id, number: v.number, name: v.label ?? `Tome ${v.number}`, short: v.number ?? "HS",
+    owned: !!v.copy?.length, read: !!v.reading?.length, qc: qc.get(v.id),
   }));
-  const next = Math.floor(Math.max(0, ...volumes.data!.map((v) => Number(v.number)))) + 1;
+  const next = Math.floor(Math.max(0, ...rows.map((v) => Number(v.number)))) + 1;
   const numbered = list.filter((v) => v.number !== null);
   const mine = numbered.filter((v) => v.owned);
   const front = (mine.length ? mine : numbered.length ? numbered : list).slice(-3).reverse();
@@ -43,25 +57,25 @@ export default async function EditionPage({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <Header />
-      <main className="mx-auto max-w-6xl space-y-8 px-4 pb-16">
+      <Header guest={!userId} />
+      <main id="contenu" className="mx-auto max-w-6xl space-y-8 px-4 pb-16">
         <div className="flex items-end gap-5 sm:gap-8">
           <Backdrop volume={front.map((v) => v.id)} />
           <Cover className="w-32 shrink-0 sm:w-48" volume={front.map((v) => v.id)} title={e.series.title} number={front[0]?.number} large eager />
           <div className="min-w-0 flex-1">
             <h1 className="title leading-tight">{e.series.title}</h1>
             <p className="mt-1 text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}</p>
-            <p className="mt-3 mb-3 sm:text-lg">Tu as {list.filter((v) => v.owned).length} des {list.length} tomes au catalogue{list.some((v) => v.read) && ` et tu en as lu ${list.filter((v) => v.read).length}`}.</p>
-            <Shelf numbers={numbered.map((v) => v.number!)} owned={numbered.filter((v) => v.owned).map((v) => v.number!)} upcoming={numbered.filter((v) => v.qc?.upcoming).map((v) => v.number!)} />
+            {!userId ? <p className="mt-3 sm:text-lg">{list.length} tome{list.length > 1 && "s"} en français au catalogue.</p> : <><p className="mt-3 mb-3 sm:text-lg">Tu as {list.filter((v) => v.owned).length} des {list.length} tomes au catalogue{list.some((v) => v.read) && ` et tu en as lu ${list.filter((v) => v.read).length}`}.</p>
+            <Shelf numbers={numbered.map((v) => v.number!)} owned={numbered.filter((v) => v.owned).map((v) => v.number!)} upcoming={numbered.filter((v) => v.qc?.upcoming).map((v) => v.number!)} /></>}
           </div>
         </div>
-        <nav aria-label="Que veux-tu faire?" className="grid max-w-md grid-cols-3 rounded-full bg-sheet p-1">
+        {userId && <nav aria-label="Que veux-tu faire?" className="grid max-w-md grid-cols-3 rounded-full bg-sheet p-1">
           {([["Mes tomes", "tomes"], ["Ma lecture", "lecture"], ["Fiches", "fiches"]] as const).map(([name, key]) => (
             <Link key={key} scroll={false} href={`/edition/${e.id}${key === "tomes" ? "" : `?vue=${key}`}`} aria-current={view === key ? "page" : undefined}
               className="flex min-h-11 items-center justify-center rounded-full font-bold text-soft hover:text-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper">{name}</Link>
           ))}
-        </nav>
-        {e.follow.length === 0 && (
+        </nav>}
+        {!e.follow?.length && (
           <form action={followEdition}>
             <input type="hidden" name="edition" value={e.id} />
             <button className="button">Suivre cette série</button>
@@ -75,12 +89,12 @@ export default async function EditionPage({ params, searchParams }: { params: Pr
         )}
         {list.length > 0 && view !== "fiches" && <RangeForm key={String(reading)} edition={e.id} reading={reading} />}
         <section>
-          <h2 className="subtitle">{view === "fiches" ? "Ouvre un tome pour l'acheter, le prêter ou noter sa date" : reading ? "Touche un tome quand tu l'as lu" : "Touche un tome pour l'ajouter ou le retirer"}</h2>
+          <h2 className="subtitle">{view === "fiches" ? userId ? "Ouvre un tome pour l'acheter, le prêter ou noter sa date" : "Tous les tomes" : reading ? "Touche un tome quand tu l'as lu" : "Touche un tome pour l'ajouter ou le retirer"}</h2>
           <ul className="mt-4 grid grid-cols-4 gap-x-3 gap-y-4 min-[480px]:grid-cols-5 md:grid-cols-8 lg:grid-cols-10">
             {list.map((v) => {
               const face = (
                 <>
-                  <Cover className={v.owned || (reading && v.read) ? "" : "ghost"} volume={v.id} title={e.series.title} number={v.short} />
+                  <Cover className={!userId || v.owned || (reading && v.read) ? "" : "ghost"} volume={v.id} title={e.series.title} number={v.short} />
                   <span className="mt-1.5 flex items-center justify-center gap-1.5 text-sm font-bold tabular-nums">
                     {v.short}
                     {(reading ? v.read : v.owned) && <svg aria-hidden viewBox="0 0 12 12" className={`size-4 rounded-full stroke-paper p-0.5 ${reading ? "bg-obi" : "bg-next"}`}><path d="m2.5 6.3 2.3 2.3 4.7-5" fill="none" strokeWidth="2" /></svg>}
@@ -116,7 +130,7 @@ export default async function EditionPage({ params, searchParams }: { params: Pr
             </form>
           </section>
         )}
-        {e.follow.length > 0 && !list.some((v) => v.owned) && (
+        {!!e.follow?.length && !list.some((v) => v.owned) && (
           <form action={unfollowEdition}>
             <input type="hidden" name="edition" value={e.id} />
             <button className="button-quiet">Ne plus suivre cette série</button>

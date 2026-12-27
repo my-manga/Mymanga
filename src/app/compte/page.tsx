@@ -16,7 +16,7 @@ export default async function AccountPage() {
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-xl space-y-10 px-4 pb-16 [&_h2]:text-xl [&_h2]:font-bold">
+      <main id="contenu" className="mx-auto max-w-xl space-y-10 px-4 pb-16 [&_h2]:text-xl [&_h2]:font-bold">
         <div>
           <h1 className="title">Mon compte</h1>
           <p className="mt-2 break-words text-lg">{email}</p>

@@ -18,7 +18,7 @@ export default async function LoansPage() {
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
+      <main id="contenu" className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
         <div>
           <h1 className="title">Prêtés</h1>
           <p className="mt-2 text-lg">{loans.length ? "Les plus vieux prêts sont en haut." : "Tous tes tomes sont chez toi. Pour en prêter un, ouvre sa fiche."}</p>

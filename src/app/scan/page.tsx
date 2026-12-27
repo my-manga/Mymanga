@@ -13,7 +13,7 @@ export default async function ScanPage() {
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-xl px-4 pb-16">
+      <main id="contenu" className="mx-auto max-w-xl px-4 pb-16">
         <h1 className="title">Scanner un tome</h1>
         <Scanner editions={data.map((e) => ({ id: e.edition_id, name: e.edition_name === "Simple" ? e.title : `${e.title}, édition ${e.edition_name}` }))} disclosure={<Disclosure />} />
       </main>

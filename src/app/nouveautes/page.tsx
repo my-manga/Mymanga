@@ -4,28 +4,28 @@ import { Cover } from "@/components/cover";
 import { Filters } from "@/components/filters";
 import { Header } from "@/components/header";
 import { formatDay, monthOf } from "@/lib/dates";
-import { requireUser } from "@/lib/supabase/server";
+import { viewer } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Nouveautés" };
+export const metadata: Metadata = { title: "Nouveautés manga en français", description: "Les mangas parus en français depuis six mois, avec les liens pour les acheter dans une librairie du Québec.", alternates: { canonical: "/nouveautes" } };
 
-type NewVolume = { volume_id: number; title: string; edition_name: string; number: number | null; label: string | null; seen_on: string; local_date: boolean; owned: boolean; followed: boolean };
+type NewVolume = { volume_id: number; title: string; edition_name: string; number: number | null; label: string | null; seen_on: string; local_date: boolean; owned?: boolean; followed?: boolean };
 const VIEWS = [["", "Toutes"], ["mes-series", "Mes séries"]] as const;
 
 export default async function NewPage({ searchParams }: { searchParams: Promise<{ voir?: string | string[] }> }) {
-  const { supabase } = await requireUser();
-  const view = (await searchParams).voir === "mes-series" ? "mes-series" : "";
-  const query = supabase.from("new_volumes").select("*");
+  const { supabase, userId } = await viewer();
+  const view = userId && (await searchParams).voir === "mes-series" ? "mes-series" : "";
+  const query = supabase.from(userId ? "new_volumes" : "new_releases").select("*");
   const { data, error } = await (view ? query.eq("followed", true) : query).order("seen_on", { ascending: false }).order("title").order("volume_id").limit(300);
   if (error) throw error;
   const months = [...Map.groupBy(data as NewVolume[], (v) => monthOf(v.seen_on))];
 
   return (
     <>
-      <Header />
-      <main className="mx-auto max-w-6xl px-4 pb-16">
+      <Header guest={!userId} />
+      <main id="contenu" className="mx-auto max-w-6xl px-4 pb-16">
         <h1 className="title">Nouveautés</h1>
         <p className="mt-1 max-w-2xl text-soft">Les tomes parus en français depuis six mois, selon leur arrivée à la Bibliothèque nationale de France. Une date d&apos;ici s&apos;affiche quand on la connaît.</p>
-        <Filters label="Filtrer les nouveautés" path="/nouveautes" views={VIEWS} current={view} />
+        {userId && <Filters label="Filtrer les nouveautés" path="/nouveautes" views={VIEWS} current={view} />}
         {months.length === 0 && <p className="mt-6">{view ? "Rien de nouveau dans tes séries depuis six mois." : "Aucune nouveauté pour l'instant."}</p>}
         {months.map(([month, volumes], m) => (
           <section key={month} className="mt-8">
