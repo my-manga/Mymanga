@@ -54,6 +54,16 @@ describe("découverte d'une série à la BnF", () => {
     const xml = (fields: string) => `<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData><record>${fields}</record></recordData></record></records></searchRetrieveResponse>`;
     expect(parseRecords(xml(field("200", { a: "&#136;L'&#137;atelier", h: "14" }) + field("225", { a: "Seinen" }))).records[0]).toMatchObject({ setTitle: "L'atelier", number: 14 });
     expect(parseRecords(xml(field("200", { a: "Le choc" }) + field("225", { a: "Naruto", v: "12" }))).records[0]).toMatchObject({ setTitle: "Naruto", number: 12 });
+    const read = (fields: string) => { const [r] = parseRecords(xml(fields)).records; return [r!.setTitle, r!.number]; };
+    const collection = field("225", { a: "Shonen Kana" });
+    expect(read(field("200", { a: "Hunter X Hunter - Tome 39" }) + collection)).toEqual(["Hunter X Hunter", 39]);
+    expect(read(field("200", { a: "One Piece - Édition originale - Tome 113" }) + collection)).toEqual(["One Piece", 113]);
+    expect(read(field("200", { a: "A Couple of Cuckoos T11" }) + collection)).toEqual(["A Couple of Cuckoos", 11]);
+    // Coffrets, éditions collector et titres qui finissent par un chiffre : pas un tome.
+    for (const a of ["One Piece 113", "The Rising of the Shield Hero - vol. 22 - Édition collector", "Ranma 1/2"]) expect(read(field("200", { a }) + collection)[1]).toBeNull();
+    // Blue Lock 26 est rangé sous le tome 22; les arcs de Haikyu !! ont leur propre numérotation.
+    expect(read(field("200", { a: "Blue lock", h: "26" }) + field("461", { t: "Blue lock", v: "22" }))).toEqual(["Blue lock", null]);
+    expect(read(field("200", { a: "Qualifications", h: "3" }) + field("461", { t: "Haikyu !!", v: "7" }))).toEqual(["Haikyu !!", 7]);
   });
   it("survit à une notice vide", () => {
     const { records } = parseRecords("<searchRetrieveResponse><numberOfRecords>1</numberOfRecords><records><record><recordData/></record></records></searchRetrieveResponse>");

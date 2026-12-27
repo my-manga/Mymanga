@@ -29,7 +29,7 @@ export function webpSize(b: Uint8Array): { width: number; height: number } | nul
 
 /** Un livre est plus haut que large : on écarte les logos et les images de travers. */
 export const looksLikeCover = (size: { width: number; height: number } | null) =>
-  !!size && size.width >= 120 && size.height / size.width >= 1.25 && size.height / size.width <= 1.8;
+  !!size && size.width >= 90 && size.height / size.width >= 1.25 && size.height / size.width <= 1.8;
 
 type Answer = { entities?: Record<string, { image?: { url?: string } }>; redirects?: Record<string, string> };
 export const coverHashes = (isbns: string[], { entities = {}, redirects = {} }: Answer) =>

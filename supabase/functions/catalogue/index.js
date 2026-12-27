@@ -45,6 +45,21 @@ function tidySummary(raw) {
   const cut = text.slice(0, 1500);
   return cut.slice(0, Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? ")) + 1) || `${cut.trimEnd()}…`;
 }
+var IN_TITLE = /^(.+?)(?:\s+-\s+[ée]dition originale)?[\s,-]+(?:t|tome|vol|volume)\.?\s*0*(\d{1,3})$/i;
+function placeOf(get2) {
+  const [title = ""] = get2("200", "a");
+  const own = get2("200", "h")[0];
+  const [set] = get2("461", "t");
+  if (set !== void 0) {
+    const number = volumeNumber(get2("461", "v")[0]);
+    const doubt = own !== void 0 && volumeNumber(own) !== null && number !== null && volumeNumber(own) !== number && searchKey(title) === searchKey(set);
+    return { title: set, number: doubt ? null : number };
+  }
+  if (own !== void 0) return { title, number: volumeNumber(own) };
+  const [inCollection] = get2("225", "v");
+  const m = inCollection === void 0 ? IN_TITLE.exec(title.trim()) : null;
+  return m ? { title: m[1], number: Number(m[2]) } : { title: get2("225", "a")[0] ?? title, number: volumeNumber(inCollection) };
+}
 function parseRecords(xml) {
   const res = parser.parse(xml).searchRetrieveResponse;
   if (!res || res.diagnostics) throw new Error("Réponse BnF inattendue.");
@@ -54,13 +69,12 @@ function parseRecords(xml) {
     records: raw.map((r) => {
       const fields = r.recordData?.record?.[0]?.datafield ?? [];
       const get2 = (tag, code) => fields.filter((f) => f["@_tag"] === tag).flatMap((f) => (f.subfield ?? []).filter((s) => s["@_code"] === code).map((s) => (s["#text"] ?? "").replace(/[\u0088\u0089\u0098\u009c]|&#(?:136|137|152|156);/g, "").trim()));
-      const has461 = get2("461", "t").length > 0;
-      const own = get2("200", "h").length > 0;
+      const { title, number } = placeOf(get2);
       const price = /(\d+)[.,]?(\d{0,2})\s*(?:EUR|€)/.exec(get2("010", "d")[0] ?? "");
       return {
         setId: get2("461", "0")[0] ?? null,
-        setTitle: (has461 ? get2("461", "t")[0] : own ? get2("200", "a")[0] : get2("225", "a")[0] ?? get2("200", "a")[0]) ?? "",
-        number: volumeNumber(has461 ? get2("461", "v")[0] : own ? get2("200", "h")[0] : get2("225", "v")[0]),
+        setTitle: title,
+        number,
         isbns: [...new Set([...get2("010", "a"), ...get2("073", "a")].map(toIsbn13).filter((i) => i !== null))],
         publisher: searchKey(get2("210", "c")[0] ?? get2("214", "c")[0] ?? ""),
         price: price ? Number(`${price[1]}.${price[2] || 0}`) : null,
@@ -133,7 +147,7 @@ function webpSize(b) {
       return null;
   }
 }
-var looksLikeCover = (size) => !!size && size.width >= 120 && size.height / size.width >= 1.25 && size.height / size.width <= 1.8;
+var looksLikeCover = (size) => !!size && size.width >= 90 && size.height / size.width >= 1.25 && size.height / size.width <= 1.8;
 var coverHashes = (isbns, { entities = {}, redirects = {} }) => isbns.flatMap((isbn) => {
   const cover = /^\/img\/entities\/([0-9a-f]{40})$/.exec(entities[redirects[`isbn:${isbn}`] ?? `isbn:${isbn}`]?.image?.url ?? "")?.[1];
   return cover ? [{ isbn, cover }] : [];

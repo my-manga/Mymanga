@@ -25,8 +25,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
   if (!size || !/^\d{1,15}(-\d{1,15}){0,2}$/.test(tome)) return new Response(null, { status: 404 });
   const ids = tome.split("-");
   const { url, key } = supabaseEnv();
-  const { data, error } = await createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, ...kept(1) }) } })
-    .from("volume_isbn").select("volume_id, isbn13, cover_hash").in("volume_id", ids).order("published_year", { ascending: false, nullsFirst: false }).limit(12);
+  const { data, error } = await createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, ...kept(1 / 8) }) } })
+    .from("volume_isbn").select("isbn13, volume_id, cover_hash").in("volume_id", ids).order("published_year", { ascending: false, nullsFirst: false }).limit(12);
   if (error) return reply(EMPTY, "image/svg+xml", 300);
 
   let failed = false;
@@ -46,5 +46,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
       if (!res.ok && !source.startsWith(BNF)) failed = true;
     } catch { failed = true; if (deadline.aborted) break; }
   }
-  return reply(EMPTY, "image/svg+xml", failed ? 300 : DAY);
+  return reply(EMPTY, "image/svg+xml", failed ? 300 : DAY / 8);
 }
