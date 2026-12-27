@@ -1,7 +1,8 @@
 import { fetchByIsbn, fetchVolumes } from "../../../scripts/bnf-lib";
+import { findCovers, type Found } from "../../../scripts/covers-lib";
 import { detailsOf, findReleases, toFetch, type Known } from "../../../scripts/releases-lib";
 
-/** Appelée par pg_cron : cherche les nouveaux tomes à la BnF et complète les fiches. Sans danger si on l'appelle à la main. */
+/** Appelée par pg_cron : cherche les nouveaux tomes à la BnF, complète les fiches et trouve les couvertures manquantes. Sans danger si on l'appelle à la main. */
 declare const Deno: { env: { get(name: string): string | undefined }; serve(handler: () => Promise<Response>): void };
 
 const chunks = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
@@ -29,11 +30,17 @@ async function details(): Promise<number> {
   return items.length ? rpc<number>("save_details", { items }) : 0;
 }
 
+async function covers(): Promise<number> {
+  const items: Found[] = await findCovers(await rpc<string[]>("claim_covers", { wanted: 40 }));
+  return items.length ? rpc<number>("save_covers", { items }) : 0;
+}
+
 Deno.serve(async () => {
-  const [tomes, fiches] = await Promise.allSettled([releases(), details()]);
-  for (const r of [tomes, fiches]) if (r.status === "rejected") console.error(r.reason);
+  const results = await Promise.allSettled([releases(), details(), covers()]);
+  for (const r of results) if (r.status === "rejected") console.error(r.reason);
   const value = (r: PromiseSettledResult<number>) => (r.status === "fulfilled" ? r.value : "échec");
-  const body = { tomes: value(tomes), fiches: value(fiches) };
+  const [tomes, fiches, couvertures] = results.map(value);
+  const body = { tomes, fiches, couvertures };
   console.log(JSON.stringify(body));
-  return Response.json(body, { status: tomes.status === "fulfilled" && fiches.status === "fulfilled" ? 200 : 502 });
+  return Response.json(body, { status: results.every((r) => r.status === "fulfilled") ? 200 : 502 });
 });

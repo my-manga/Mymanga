@@ -46,25 +46,25 @@ function parseRecords(xml) {
     total: Number(res.numberOfRecords),
     records: raw.map((r) => {
       const fields = r.recordData?.record?.[0]?.datafield ?? [];
-      const get = (tag, code) => fields.filter((f) => f["@_tag"] === tag).flatMap((f) => (f.subfield ?? []).filter((s) => s["@_code"] === code).map((s) => (s["#text"] ?? "").replace(/[\u0088\u0089\u0098\u009c]|&#(?:136|137|152|156);/g, "").trim()));
-      const has461 = get("461", "t").length > 0;
-      const own = get("200", "h").length > 0;
-      const price = /(\d+)[.,]?(\d{0,2})\s*(?:EUR|€)/.exec(get("010", "d")[0] ?? "");
+      const get2 = (tag, code) => fields.filter((f) => f["@_tag"] === tag).flatMap((f) => (f.subfield ?? []).filter((s) => s["@_code"] === code).map((s) => (s["#text"] ?? "").replace(/[\u0088\u0089\u0098\u009c]|&#(?:136|137|152|156);/g, "").trim()));
+      const has461 = get2("461", "t").length > 0;
+      const own = get2("200", "h").length > 0;
+      const price = /(\d+)[.,]?(\d{0,2})\s*(?:EUR|€)/.exec(get2("010", "d")[0] ?? "");
       return {
-        setId: get("461", "0")[0] ?? null,
-        setTitle: (has461 ? get("461", "t")[0] : own ? get("200", "a")[0] : get("225", "a")[0] ?? get("200", "a")[0]) ?? "",
-        number: volumeNumber(has461 ? get("461", "v")[0] : own ? get("200", "h")[0] : get("225", "v")[0]),
-        isbns: [...new Set([...get("010", "a"), ...get("073", "a")].map(toIsbn13).filter((i) => i !== null))],
-        publisher: searchKey(get("210", "c")[0] ?? get("214", "c")[0] ?? ""),
+        setId: get2("461", "0")[0] ?? null,
+        setTitle: (has461 ? get2("461", "t")[0] : own ? get2("200", "a")[0] : get2("225", "a")[0] ?? get2("200", "a")[0]) ?? "",
+        number: volumeNumber(has461 ? get2("461", "v")[0] : own ? get2("200", "h")[0] : get2("225", "v")[0]),
+        isbns: [...new Set([...get2("010", "a"), ...get2("073", "a")].map(toIsbn13).filter((i) => i !== null))],
+        publisher: searchKey(get2("210", "c")[0] ?? get2("214", "c")[0] ?? ""),
         price: price ? Number(`${price[1]}.${price[2] || 0}`) : null,
-        height: get("215", "d")[0] ?? "",
-        year: Number(/(?:19|20)\d{2}/.exec(get("210", "d")[0] ?? get("214", "d")[0] ?? "")?.[0]) || null,
-        listed: /^(\d{4})(\d{2})(\d{2})/.exec(get("100", "a")[0] ?? "")?.slice(1).join("-") ?? null,
+        height: get2("215", "d")[0] ?? "",
+        year: Number(/(?:19|20)\d{2}/.exec(get2("210", "d")[0] ?? get2("214", "d")[0] ?? "")?.[0]) || null,
+        listed: /^(\d{4})(\d{2})(\d{2})/.exec(get2("100", "a")[0] ?? "")?.slice(1).join("-") ?? null,
         // jour d'entrée de la notice
-        french: get("101", "a")[0] === "fre",
-        subtitle: get("200", "e")[0] ?? "",
-        pages: Number(/(\d{2,4})\s*(?:p\b|pages)/.exec(get("215", "a")[0] ?? "")?.[1]) || null,
-        age: Number(/partir de (\d{1,2}) ans/.exec(get("333", "a").join(" "))?.[1]) || null,
+        french: get2("101", "a")[0] === "fre",
+        subtitle: get2("200", "e")[0] ?? "",
+        pages: Number(/(\d{2,4})\s*(?:p\b|pages)/.exec(get2("215", "a")[0] ?? "")?.[1]) || null,
+        age: Number(/partir de (\d{1,2}) ans/.exec(get2("333", "a").join(" "))?.[1]) || null,
         authors: authorsOf(fields)
       };
     })
@@ -97,6 +97,58 @@ async function retry(job, tries = 3) {
       await new Promise((r) => setTimeout(r, 2e3 * i));
     }
   }
+}
+
+// scripts/covers-lib.ts
+var BNF = "https://openapi.bnf.fr/couverture/image/image/recupererImage?couverture=1&taille=originale&largeur=60&hauteur=90&EAN=";
+var get = (url) => fetch(url, { headers: { "User-Agent": "catalogue-manga/1.0" }, signal: AbortSignal.timeout(2e4) });
+async function missingAtBnf(isbn) {
+  const res = await get(BNF + isbn);
+  await res.body?.cancel();
+  if (res.ok) return !res.headers.get("content-type")?.startsWith("image/");
+  if (res.status !== 500) throw new Error(`BnF : ${res.status}`);
+  return true;
+}
+var looksLikeCover = ({ width, height }) => !!width && !!height && width >= 180 && height / width >= 1.25 && height / width <= 1.8;
+var coverIds = (books) => Object.entries(books).flatMap(([key, book]) => {
+  const id = /\/b\/id\/(\d+)-/.exec(book.thumbnail_url ?? "")?.[1];
+  return id ? [{ isbn: key.replace("ISBN:", ""), cover: Number(id) }] : [];
+});
+async function findCovers(isbns) {
+  const retry2 = [];
+  const again = (isbn) => {
+    retry2.push({ isbn, cover: null });
+  };
+  const missing = [];
+  for (let i = 0; i < isbns.length; i += 10)
+    await Promise.all(isbns.slice(i, i + 10).map(async (isbn) => {
+      try {
+        if (await missingAtBnf(isbn)) missing.push(isbn);
+      } catch {
+        again(isbn);
+      }
+    }));
+  if (!missing.length) return retry2;
+  let known;
+  try {
+    const res = await get(`https://openlibrary.org/api/books?format=json&jscmd=viewapi&bibkeys=${missing.map((i) => `ISBN:${i}`).join(",")}`);
+    if (!res.ok) throw new Error(`Open Library : ${res.status}`);
+    known = coverIds(await res.json());
+  } catch (e) {
+    console.error(e);
+    missing.forEach(again);
+    return retry2;
+  }
+  const found = await Promise.all(known.map(async ({ isbn, cover }) => {
+    try {
+      const res = await get(`https://covers.openlibrary.org/b/id/${cover}.json`);
+      if (!res.ok) throw new Error(`${res.status}`);
+      return looksLikeCover(await res.json()) ? [{ isbn, cover }] : [];
+    } catch {
+      return [{ isbn, cover: null }];
+    }
+  }));
+  return [...retry2, ...found.flat()];
 }
 
 // scripts/discover-lib.ts
@@ -193,11 +245,16 @@ async function details() {
   const items = (await Promise.all(chunks(isbns, 15).map(async (c) => detailsOf(await fetchByIsbn(c), c)))).flat();
   return items.length ? rpc("save_details", { items }) : 0;
 }
+async function covers() {
+  const items = await findCovers(await rpc("claim_covers", { wanted: 40 }));
+  return items.length ? rpc("save_covers", { items }) : 0;
+}
 Deno.serve(async () => {
-  const [tomes, fiches] = await Promise.allSettled([releases(), details()]);
-  for (const r of [tomes, fiches]) if (r.status === "rejected") console.error(r.reason);
+  const results = await Promise.allSettled([releases(), details(), covers()]);
+  for (const r of results) if (r.status === "rejected") console.error(r.reason);
   const value = (r) => r.status === "fulfilled" ? r.value : "échec";
-  const body = { tomes: value(tomes), fiches: value(fiches) };
+  const [tomes, fiches, couvertures] = results.map(value);
+  const body = { tomes, fiches, couvertures };
   console.log(JSON.stringify(body));
-  return Response.json(body, { status: tomes.status === "fulfilled" && fiches.status === "fulfilled" ? 200 : 502 });
+  return Response.json(body, { status: results.every((r) => r.status === "fulfilled") ? 200 : 502 });
 });

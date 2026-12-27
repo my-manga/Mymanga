@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BnfRecord } from "../scripts/bnf-lib";
 import { parseRecords } from "../scripts/bnf-lib";
+import { coverIds, looksLikeCover } from "../scripts/covers-lib";
 import { importCatalogue } from "../scripts/import-lib";
 import { detailsOf, findReleases, nextNumbers, type Known } from "../scripts/releases-lib";
 import { toIsbn10, toIsbn13 } from "../src/lib/isbn";
@@ -44,6 +45,12 @@ it("lit les auteurs, les pages, le format et l'âge d'une notice, sans le traduc
 it("retrouve l'ancien ISBN d'un vieux tome", () => {
   expect(["9782723434805", "9782723446297", "9791032723821"].map(toIsbn10)).toEqual(["272343480X", "2723446298", null]);
   expect(toIsbn13("272343480X")).toBe("9782723434805");
+});
+
+it("ne prend chez Open Library que de vraies couvertures", () => {
+  expect(coverIds({ "ISBN:9782723451307": { thumbnail_url: "https://covers.openlibrary.org/b/id/11272828-S.jpg" }, "ISBN:9782505067436": {} })).toEqual([{ isbn: "9782723451307", cover: 11272828 }]);
+  const sizes = [[307, 475], [1502, 2449], [320, 220], [60, 90], [null, null]] as const;
+  expect(sizes.map(([width, height]) => looksLikeCover({ width, height }))).toEqual([true, true, false, false, false]);
 });
 
 describe("place du tome dans la série", () => {
@@ -105,6 +112,16 @@ describe("base", () => {
     expect(await rows("select pages, height_cm, authors, min_age from volume_isbn where isbn13 = '9782344071137'")).toEqual([{ pages: 190, height_cm: 18, authors: ["Tite Kubo"], min_age: 13 }]);
   });
 
+  it("cherche une couverture une fois, et réessaie si la source était en panne", async () => {
+    await t.db.exec("set role service_role");
+    const claim = async () => (await rows("select * from claim_covers(60)")).length;
+    expect([await claim(), await claim()]).toEqual([4, 0]);
+    expect(await rows("select save_covers($1) as n", [JSON.stringify([{ isbn: "9782344071137", cover: 42 }, { isbn: "9782344065662", cover: null }])])).toEqual([{ n: 1 }]);
+    await t.db.exec("reset role; update volume_isbn set cover_tried_at = cover_tried_at - interval '1 day' - interval '1 minute'; set role service_role");
+    expect(await rows("select * from claim_covers(60)")).toEqual([{ claim_covers: "9782344065662" }]);
+    await t.db.exec("reset role");
+  });
+
   it("garde les notes privées et le serveur hors de portée", async () => {
     const [{ id }] = (await rows("select min(id) as id from volume")) as [{ id: number }];
     await t.as("authenticated", ALICE);
@@ -114,7 +131,7 @@ describe("base", () => {
     expect(await rows("select * from rating")).toEqual([]);
     for (const role of ["anon", "authenticated"] as const) {
       await t.as(role, role === "anon" ? "" : BOB);
-      for (const sql of ["select * from claim_editions(1)", "select add_releases('[]')", "select * from claim_isbns(1)", "select save_details('[]')", "select * from edition_check"]) await expect(rows(sql)).rejects.toThrow(/permission denied/);
+      for (const sql of ["select * from claim_editions(1)", "select add_releases('[]')", "select * from claim_isbns(1)", "select save_details('[]')", "select * from claim_covers(1)", "select save_covers('[]')", "select * from edition_check"]) await expect(rows(sql)).rejects.toThrow(/permission denied/);
     }
   });
 });
