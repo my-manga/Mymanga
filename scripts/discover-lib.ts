@@ -8,6 +8,7 @@ const PUBLISHERS: [RegExp, string][] = [
   [/^(delcourt|tonkam|delcourt tonkam|delcourt akata)$/, "Delcourt/Tonkam"], [/^doki doki$|^bamboo$/, "Doki-Doki"], [/^soleil( manga)?$/, "Soleil Manga"],
   [/^ototo$/, "Ototo"], [/^mangetsu$/, "Mangetsu"], [/^akata$/, "Akata"], [/^noeve( grafx)?$/, "Noeve Grafx"], [/^nobi nobi$/, "Nobi nobi !"],
   [/^meian$/, "Meian"], [/^komikku$/, "Komikku"], [/^ankama$/, "Ankama"], [/^casterman$/, "Casterman"], [/^kbooks$/, "Kbooks"], [/^le lezard noir$/, "Le Lézard noir"],
+  [/^omake( manga| books)?$/, "Omake Books"],
 ];
 
 export function publisherName(bnf: string): string | null {
