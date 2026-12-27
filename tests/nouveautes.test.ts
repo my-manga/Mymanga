@@ -44,6 +44,9 @@ it("annonce le tome suivant des séries actives, puis laisse place à ma date", 
   expect(await rows("select title, number::int, qc_date::text as on, qc_date_status as s, followed from coming_volumes")).toEqual([{ title: "Bleach", number: 11, on: ago(-60), s: "mine", followed: true }]);
   await t.as("authenticated", BOB);
   expect(await rows("select * from coming_volumes")).toEqual([]);
+  // Le tome ajouté par Alice reste le prochain pour Bob : pas de saut au 12.
+  await rows(`insert into follow (user_id, edition_id) select '${BOB}', edition_id from volume where id = ${id}`);
+  expect(await rows("select number from my_next")).toEqual([{ number: 11 }]);
 });
 
 it("ma date passée en fait une nouveauté datée d'ici", async () => {

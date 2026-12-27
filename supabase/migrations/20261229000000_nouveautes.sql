@@ -46,7 +46,13 @@ with recent as (
   from recent group by 1
 ), top as (
   select distinct on (v.edition_id) v.edition_id, v.id as last_volume, v.number
-  from volume v where v.number is not null order by v.edition_id, v.number desc
+  from follow f join volume v on v.edition_id = f.edition_id
+  where f.user_id = auth.uid() and v.number is not null
+    -- Un tome ajouté par quelqu'un d'autre, sans ISBN ni date visible pour moi, n'est pas encore paru.
+    and (exists (select 1 from volume_isbn i where i.volume_id = v.id)
+      or exists (select 1 from copy c where c.volume_id = v.id and c.user_id = auth.uid())
+      or exists (select 1 from volume_qc q where q.volume_id = v.id and q.qc_date_status <> 'unknown'))
+  order by v.edition_id, v.number desc
 )
 select f.edition_id, s.title, e.name as edition_name, t.last_volume, floor(t.number)::int + 1 as number,
   -- Entre un et douze mois par tome; au-delà, le rythme ne dit rien.
