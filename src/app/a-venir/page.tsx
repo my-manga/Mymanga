@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Buy, Disclosure } from "@/components/buy";
 import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
-import { describeQcDate, todayInQuebec, type QcDateStatus } from "@/lib/dates";
+import { describeExpected, describeQcDate, type QcDateStatus } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase/server";
 import { NextForm } from "./next-form";
 
@@ -42,7 +42,6 @@ export default async function ComingPage() {
   const mine = all.filter((v) => v.followed);
   const others = all.filter((v) => !v.followed);
   const waiting = next.data as Next[];
-  const today = todayInQuebec();
 
   return (
     <>
@@ -61,7 +60,7 @@ export default async function ComingPage() {
         {waiting.length > 0 && (
           <section>
             <h2 className="subtitle">Prochains tomes sans date</h2>
-            <p className="mt-1 text-soft">Le mois est une estimation d&apos;après le rythme des derniers tomes. Une série peut aussi se terminer ou faire une pause.</p>
+            <p className="mt-1 text-soft">La période est une estimation d&apos;après le rythme des derniers tomes. Elle tombe juste environ quatre fois sur cinq. Sans rythme régulier, on n&apos;estime rien.</p>
             <ul className="rows">
               {waiting.map((n) => (
                 <li key={n.edition_id} className="row">
@@ -69,7 +68,7 @@ export default async function ComingPage() {
                   <div className="min-w-0">
                     <h3 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/edition/${n.edition_id}`}>{n.title}, tome {n.number}</Link></h3>
                     {n.edition_name !== "Simple" && <p className="text-soft">Édition {n.edition_name}</p>}
-                    <p>{!n.expected_on ? "Date inconnue" : n.expected_on <= today ? "Devrait arriver bientôt, estimation" : describeQcDate(n.expected_on, "estimated")}</p>
+                    <p>{n.expected_on ? `Au Québec ${describeExpected(n.expected_on)}` : "Date inconnue"}</p>
                     <NextForm edition={n.edition_id} number={n.number} title={n.title} />
                   </div>
                 </li>

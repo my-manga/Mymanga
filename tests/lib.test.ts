@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeQcDate } from "@/lib/dates";
+import { describeExpected, describeQcDate } from "@/lib/dates";
 import { toIsbn13 } from "@/lib/isbn";
 import { formatRanges, parseRanges } from "@/lib/ranges";
 import { searchKey } from "@/lib/text";
@@ -33,6 +33,10 @@ it("n'affiche jamais une estimation comme une date sûre", () => {
   expect(describeQcDate("2027-05-01", "month")).toBe("mai 2027");
   expect(describeQcDate("2025-11-03", "confirmed")).toBe("3 novembre 2025");
   expect(describeQcDate(null, "unknown")).toBe("Date au Québec inconnue");
+  expect(describeExpected("2027-05-31", "2026-12-27")).toBe("entre avril et juin 2027, estimation");
+  expect(describeExpected("2028-01-31", "2026-12-27")).toBe("entre décembre 2027 et février 2028, estimation");
+  expect(describeExpected("2027-01-10", "2026-12-27")).toBe("d'ici la fin de février 2027, estimation");
+  expect(describeExpected("2027-03-10", "2027-02-01")).toBe("d'ici la fin d'avril 2027, estimation");
 });
 
 it("lit les valeurs du CSV", () => {

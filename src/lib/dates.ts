@@ -12,6 +12,15 @@ export function describeQcDate(date: string | null, status: QcDateStatus): strin
   return status === "announced" ? `${day}, à confirmer` : day;
 }
 
+/** Le rythme d'une série ne donne qu'une fourchette : le mois prévu, celui d'avant et celui d'après. */
+export function describeExpected(date: string, today = todayInQuebec()): string {
+  const shift = (day: string, months: number) => { const d = new Date(`${day.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + months); return d; };
+  const name = (d: Date, year = true) => d.toLocaleDateString("fr-CA", { month: "long", ...(year && { year: "numeric" }), timeZone: "UTC" });
+  const from = shift(date, -1), to = shift(date, 1), now = shift(today, 0);
+  if (from <= now) return `d'ici la fin ${/^[ao]/.test(name(to)) ? "d'" : "de "}${name(to)}, estimation`;
+  return `entre ${name(from, from.getUTCFullYear() !== to.getUTCFullYear())} et ${name(to)}, estimation`;
+}
+
 /** « 2026-12-25 » -> « 25 décembre 2026 ». */
 export const formatDay = (day: string) => describeQcDate(day, "confirmed");
 

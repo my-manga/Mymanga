@@ -6,7 +6,7 @@ import { addNextVolume, followEdition, toggleRead, toggleVolume, unfollowEdition
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Shelf } from "@/components/shelf";
-import { describeQcDate } from "@/lib/dates";
+import { describeExpected, describeQcDate } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
 import { RangeForm } from "./range-form";
@@ -37,11 +37,12 @@ export default async function EditionPage({ params, searchParams }: Props) {
   const { vue, limite } = await searchParams;
   const view = !userId ? "fiches" : vue === "lecture" || vue === "fiches" ? vue : "tomes";
   const reading = view === "lecture";
-  const [volumes, dates] = await Promise.all([
+  const [volumes, dates, expected] = await Promise.all([
     supabase.from("volume").select(`id, number, label${userId ? ", copy(id), reading(read_on)" : ""}`).eq("edition_id", id).order("number"),
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("edition_id", id),
+    supabase.from("expected_next").select("number, expected_on").eq("edition_id", id).maybeSingle(),
   ]);
-  const error = volumes.error ?? dates.error;
+  const error = volumes.error ?? dates.error ?? expected.error;
   if (error) throw error;
   const qc = new Map((dates.data as VolumeQc[]).map((d) => [d.volume_id, d]));
   const rows = volumes.data as unknown as { id: number; number: number | null; label: string | null; copy?: object[]; reading?: object[] }[];
@@ -54,6 +55,8 @@ export default async function EditionPage({ params, searchParams }: Props) {
   const mine = numbered.filter((v) => v.owned);
   const front = (mine.length ? mine : numbered.length ? numbered : list).slice(-3).reverse();
   const coming = list.filter((v) => !v.owned && v.qc?.upcoming);
+  // Une vraie date, ou un tome plus loin au catalogue, rend l'estimation inutile. Le tome attendu peut déjà y être, ajouté sans date.
+  const guess = expected.data && expected.data.number >= next - 1 && !list.some((v) => v.qc?.upcoming) ? expected.data : null;
 
   return (
     <>
@@ -85,6 +88,12 @@ export default async function EditionPage({ params, searchParams }: Props) {
           <section className="rounded-2xl bg-next px-5 py-4 text-paper">
             <h2 className="font-bold">À venir au Québec</h2>
             <ul>{coming.map((v) => <li key={v.id}><Link className="underline underline-offset-4" href={`/tome/${v.id}`}>{v.name}</Link> : {describeQcDate(v.qc!.qc_date, v.qc!.qc_date_status)}</li>)}</ul>
+          </section>
+        )}
+        {guess && (
+          <section className="rounded-2xl bg-sheet px-5 py-4">
+            <h2 className="font-bold">Tome {guess.number}</h2>
+            <p>Au Québec {describeExpected(guess.expected_on)}, d&apos;après le rythme des derniers tomes.</p>
           </section>
         )}
         {list.length > 0 && view !== "fiches" && <RangeForm key={String(reading)} edition={e.id} reading={reading} />}
