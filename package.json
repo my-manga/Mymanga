@@ -14,6 +14,7 @@
     "db:reset": "supabase db reset",
     "isbn": "tsx scripts/isbn.ts",
     "discover": "tsx scripts/discover.ts",
+    "editions": "tsx scripts/editions.ts",
     "setup": "tsx scripts/setup.ts",
     "catalogue": "tsx scripts/catalogue.ts",
     "backup": "tsx scripts/backup.ts"
