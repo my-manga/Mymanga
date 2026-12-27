@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { HOSTED_COVERS } from "@/lib/hosted-covers";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 const SIZES: Record<string, string> = { petite: "largeur=240&hauteur=360", grande: "largeur=600&hauteur=900" };
@@ -17,6 +18,7 @@ const reply = (body: BodyInit, type: string, seconds: number) => new Response(bo
 /**
  * Couverture d'un tome du catalogue (ou du premier de trois tomes qui en a une), prise à la BnF (Licence Ouverte) et gardée par le CDN.
  * Sans image à la BnF, celle d'Inventaire (inventaire.io) est servie de la même façon.
+ * Quelques tomes absents des deux ont leur image dans public/couvertures.
  * On passe par ici pour ne pas donner aux sources l'adresse des visiteurs ni ce qu'ils collectionnent.
  */
 export async function GET(_: Request, { params }: { params: Promise<{ taille: string; tome: string }> }) {
@@ -32,6 +34,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
   let failed = false;
   const deadline = AbortSignal.timeout(8000); // pour tous les essais ensemble
   const books = data.toSorted((a, b) => ids.indexOf(String(a.volume_id)) - ids.indexOf(String(b.volume_id)));
+  // Le premier tome demandé passe avant les autres : son image hébergée ici évite de chercher ailleurs.
+  const hosted = books.find((b) => b.volume_id === books[0]?.volume_id && HOSTED_COVERS.has(b.isbn13));
+  if (hosted) return new Response(null, { status: 307, headers: { Location: `/couvertures/${hosted.isbn13}.webp`, "Cache-Control": `public, max-age=${DAY}, s-maxage=${DAY}` } });
   // Une adresse chez Inventaire veut dire que la BnF n'a pas l'image : inutile de la lui redemander.
   const sources = [
     ...books.filter((b) => !b.cover_hash).slice(0, 6).map((b) => `${BNF}?EAN=${b.isbn13}&couverture=1&taille=originale&${size}`),
