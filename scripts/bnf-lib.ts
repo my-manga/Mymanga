@@ -40,6 +40,27 @@ export function tidySummary(raw: string | undefined): string | null {
   return cut.slice(0, Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? ")) + 1) || `${cut.trimEnd()}…`;
 }
 
+/** « One Piece - Édition originale - Tome 113 », « A Couple of Cuckoos T11 » : le numéro n'est que dans le titre. */
+const IN_TITLE = /^(.+?)(?:\s+-\s+[ée]dition originale)?[\s,-]+(?:t|tome|vol|volume)\.?\s*0*(\d{1,3})$/i;
+
+/** La série et le numéro d'une notice, que la BnF n'écrit pas toujours au même endroit. */
+function placeOf(get: (tag: string, code: string) => string[]): { title: string; number: number | null } {
+  const [title = ""] = get("200", "a");
+  const own = get("200", "h")[0];
+  const [set] = get("461", "t");
+  if (set !== undefined) {
+    const number = volumeNumber(get("461", "v")[0]);
+    // Deux numéros différents pour la même série : l'un des deux est faux, et rien ne dit lequel. Un sous-titre, lui, a sa propre numérotation.
+    const doubt = own !== undefined && volumeNumber(own) !== null && number !== null && volumeNumber(own) !== number && searchKey(title) === searchKey(set);
+    return { title: set, number: doubt ? null : number };
+  }
+  if (own !== undefined) return { title, number: volumeNumber(own) };
+  const [inCollection] = get("225", "v");
+  const m = inCollection === undefined ? IN_TITLE.exec(title.trim()) : null;
+  // Sans ensemble ni numéro, 225 donne parfois la série, parfois seulement la collection (« Shônen »).
+  return m ? { title: m[1]!, number: Number(m[2]) } : { title: get("225", "a")[0] ?? title, number: volumeNumber(inCollection) };
+}
+
 export function parseRecords(xml: string): { total: number; records: BnfRecord[] } {
   const res = parser.parse(xml).searchRetrieveResponse;
   if (!res || res.diagnostics) throw new Error("Réponse BnF inattendue.");
@@ -51,14 +72,12 @@ export function parseRecords(xml: string): { total: number; records: BnfRecord[]
       // Les caractères U+0088/U+0089 encadrent les articles non classés (« L' »).
       const get = (tag: string, code: string) => fields.filter((f) => f["@_tag"] === tag)
         .flatMap((f) => (f.subfield ?? []).filter((s) => s["@_code"] === code).map((s) => (s["#text"] ?? "").replace(/[\u0088\u0089\u0098\u009c]|&#(?:136|137|152|156);/g, "").trim()));
-      const has461 = get("461", "t").length > 0;
-      // Sans ensemble, un tome récent est numéroté dans son titre (200), et 225 ne donne que la collection (« Shônen »).
-      const own = get("200", "h").length > 0;
+      const { title, number } = placeOf(get);
       const price = /(\d+)[.,]?(\d{0,2})\s*(?:EUR|€)/.exec(get("010", "d")[0] ?? "");
       return {
         setId: get("461", "0")[0] ?? null,
-        setTitle: (has461 ? get("461", "t")[0] : own ? get("200", "a")[0] : get("225", "a")[0] ?? get("200", "a")[0]) ?? "",
-        number: volumeNumber(has461 ? get("461", "v")[0] : own ? get("200", "h")[0] : get("225", "v")[0]),
+        setTitle: title,
+        number,
         isbns: [...new Set([...get("010", "a"), ...get("073", "a")].map(toIsbn13).filter((i) => i !== null))],
         publisher: searchKey(get("210", "c")[0] ?? get("214", "c")[0] ?? ""),
         price: price ? Number(`${price[1]}.${price[2] || 0}`) : null,
