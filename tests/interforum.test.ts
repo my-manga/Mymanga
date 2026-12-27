@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { importCatalogue } from "../scripts/import-lib";
-import { parseListing } from "../scripts/interforum-lib";
+import { fetchListing, parseListing } from "../scripts/interforum-lib";
 import { ALICE, testDb } from "./helpers";
 
 const A = "9791032721216", B = "9791042021672";
@@ -13,6 +13,12 @@ describe("liste d'Interforum", () => {
       { isbn: A, day: "2026-12-04", price: 1495 }, { isbn: B, day: "2025-08-01", price: 995 }]));
   it("laisse de côté ce qui ne se lit pas", () =>
     expect(parseListing(product("jeu-123", "04 Décembre 2026", "14.95") + product(A, "31 février 2026", "0.00") + product(B, "bientôt", "9.95"))).toEqual([{ isbn: B, day: null, price: 995 }]));
+  it("reconnaît la fin de la liste, et signale une page devenue illisible", async () => {
+    const answer = (status: number, body = "") => vi.stubGlobal("fetch", async () => new Response(body, { status }));
+    answer(301); expect(await fetchListing(237)).toBeNull();
+    answer(200, "<html>"); await expect(fetchListing(2)).rejects.toThrow(/illisible/);
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("en base", () => {
@@ -36,6 +42,12 @@ describe("en base", () => {
     expect(await rows("select qc_date::text as on, qc_date_status as s from volume_qc")).toEqual([{ on: "2026-01-09", s: "confirmed" }]);
     await save("leslibraires.ca", 1395, true);
     expect(await rows("select price_cents, price_from from my_wants")).toEqual([{ price_cents: 1395, price_from: "leslibraires.ca" }]);
+  });
+  it("la date de réimpression d'un vieux tome est ignorée, son prix reste", async () => {
+    for (const sql of ["delete from release_date", "delete from offer", "update volume_isbn set published_year = 2012"]) await t.db.query(sql);
+    await save("Interforum Canada", 1495, false);
+    expect(await rows("select qc_date_status as s from volume_qc")).toEqual([{ s: "unknown" }]);
+    expect(await rows("select price_cents from offer")).toEqual([{ price_cents: 1495 }]);
   });
   it("une page aux deux heures, nouveautés et suite en alternance", async () => {
     const pages: number[] = [];

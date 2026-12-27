@@ -30,9 +30,9 @@ export function parseListing(html: string): RetailItem[] {
 /** Null après la dernière page. */
 export async function fetchListing(page: number): Promise<RetailItem[] | null> {
   const res = await fetch(`${INTERFORUM}/livre-categorie/manga/${page > 1 ? `page/${page}/` : ""}`, {
-    headers: { "user-agent": "catalogue-manga/1.0" }, signal: AbortSignal.timeout(25_000),
+    headers: { "user-agent": "catalogue-manga/1.0" }, signal: AbortSignal.timeout(25_000), redirect: "manual",
   });
-  if (res.status === 404) return null;
+  if (page > 1 && [301, 302, 404].includes(res.status)) return null; // passé la fin, le site renvoie au début
   if (!res.ok) throw new Error(`Interforum : ${res.status}`);
   const html = await res.text(), items = parseListing(html);
   if (items.length === 0) throw new Error(`Interforum : page ${page} illisible`); // le site a changé, il faut le savoir

@@ -208,9 +208,10 @@ function parseListing(html) {
 async function fetchListing(page) {
   const res = await fetch(`${INTERFORUM}/livre-categorie/manga/${page > 1 ? `page/${page}/` : ""}`, {
     headers: { "user-agent": "catalogue-manga/1.0" },
-    signal: AbortSignal.timeout(25e3)
+    signal: AbortSignal.timeout(25e3),
+    redirect: "manual"
   });
-  if (res.status === 404) return null;
+  if (page > 1 && [301, 302, 404].includes(res.status)) return null;
   if (!res.ok) throw new Error(`Interforum : ${res.status}`);
   const html = await res.text(), items = parseListing(html);
   if (items.length === 0) throw new Error(`Interforum : page ${page} illisible`);

@@ -17,7 +17,10 @@ begin
 
   -- Plusieurs ISBN pour un tome : la date est celle de la première version, le prix celui de l'ISBN qu'on propose à l'achat.
   insert into release_date (volume_id, territory, source_id, released_on, precision, confirmed)
-  select volume_id, 'QC', src, min(day), 'day', min(day) <= today from feed where volume_id is not null and day is not null group by volume_id
+  select volume_id, 'QC', src, min(day), 'day', min(day) <= today from feed where volume_id is not null and day is not null
+  -- Loin de l'année de parution, c'est le retour en stock d'un vieux tome, pas sa sortie.
+    and abs(extract(year from day) - coalesce((select min(y.published_year) from volume_isbn y where y.volume_id = feed.volume_id), extract(year from day))) <= 1
+  group by volume_id
   on conflict (volume_id, territory, source_id) do update set released_on = excluded.released_on, confirmed = excluded.confirmed, observed_at = now();
   get diagnostics dates = row_count;
 
