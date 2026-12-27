@@ -54,7 +54,7 @@ export function findReleases(records: BnfRecord[], editions: Known[], since: num
   });
 }
 
-export type Details = { isbn: string; pages: number | null; height: number | null; authors: string[] | null; age: number | null };
+export type Details = { isbn: string; pages: number | null; height: number | null; authors: string[] | null; age: number | null; summary: string | null };
 
 /** Ce que la fiche d'un tome affiche. Plusieurs notices pour un ISBN : chaque information vient de la première qui l'a. */
 export function detailsOf(records: BnfRecord[], isbns: string[]): Details[] {
@@ -63,6 +63,7 @@ export function detailsOf(records: BnfRecord[], isbns: string[]): Details[] {
     const authors = mine.find((r) => r.authors?.length)?.authors ?? null;
     const height = mine.map((r) => parseInt(r.height)).find((h) => h >= 10 && h <= 40) ?? null;
     const [pages, age] = [mine.find((r) => r.pages)?.pages ?? null, mine.find((r) => r.age)?.age ?? null];
-    return authors || height || pages || age ? [{ isbn, pages, height, authors, age }] : [];
+    const summary = mine.find((r) => r.summary)?.summary ?? null;
+    return authors || height || pages || age || summary ? [{ isbn, pages, height, authors, age, summary }] : [];
   });
 }

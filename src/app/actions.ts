@@ -93,6 +93,37 @@ export async function toggleRead(form: FormData) {
   revalidatePath("/lecture");
 }
 
+export async function toggleWish(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const volume_id = idOf(form, "volume");
+  const { error } = form.get("wished") === "1"
+    ? await supabase.from("wish").delete().eq("user_id", userId).eq("volume_id", volume_id)
+    : await supabase.from("wish").upsert({ user_id: userId, volume_id }, { onConflict: "user_id,volume_id", ignoreDuplicates: true });
+  if (error) throw error;
+  revalidatePath(`/edition/${idOf(form, "edition")}`);
+  revalidatePath(`/tome/${volume_id}`);
+  revalidatePath("/envies");
+}
+
+/** Toute la série d'un coup : les tomes parus que je n'ai pas. */
+export async function toggleSeriesWish(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const edition = idOf(form, "edition");
+  const [volumes, dates] = await Promise.all([
+    supabase.from("volume").select("id, copy(id)").eq("edition_id", edition),
+    supabase.from("volume_qc").select("volume_id").eq("edition_id", edition).eq("upcoming", true),
+  ]);
+  if (volumes.error ?? dates.error) throw volumes.error ?? dates.error;
+  const coming = new Set(dates.data!.map((d) => d.volume_id));
+  const all = volumes.data!;
+  const { error } = form.get("wished") === "1"
+    ? await supabase.from("wish").delete().eq("user_id", userId).in("volume_id", all.map((v) => v.id))
+    : await supabase.from("wish").upsert(all.filter((v) => !v.copy.length && !coming.has(v.id)).map((v) => ({ user_id: userId, volume_id: v.id })), { onConflict: "user_id,volume_id", ignoreDuplicates: true });
+  if (error) throw error;
+  revalidatePath(`/edition/${edition}`);
+  revalidatePath("/envies");
+}
+
 /** Toucher sa note une deuxième fois l'enlève (0). */
 export async function rateVolume(form: FormData) {
   const { supabase, userId } = await requireUser();

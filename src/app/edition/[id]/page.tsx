@@ -2,23 +2,24 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addNextVolume, followEdition, toggleRead, toggleVolume, unfollowEdition } from "@/app/actions";
+import { addNextVolume, followEdition, toggleRead, toggleSeriesWish, toggleVolume, unfollowEdition } from "@/app/actions";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Shelf } from "@/components/shelf";
-import { describeExpected, describeQcDate } from "@/lib/dates";
+import { describeExpected, describeQcDate, todayInQuebec } from "@/lib/dates";
+import { span, statusLabel } from "@/lib/series";
 import { viewer } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
 import { RangeForm } from "./range-form";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string | string[]; limite?: string | string[] }> };
-type Edition = { id: number; name: string; status: string; publisher: { name: string }; series: { title: string }; follow?: { edition_id: number }[] };
+type Edition = { id: number; name: string; status: string; publisher: { name: string }; series: { title: string; audience: string | null; genres: string[]; origin: string | null; started: number | null; ended: number | null }; follow?: { edition_id: number }[] };
 
 /** Partagée entre la page et ses métadonnées : une seule requête. */
 const loadEdition = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("edition").select(`id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}`).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("edition").select(`id, name, status, publisher(name), series(title, audience, genres, origin, started, ended)${userId ? ", follow(edition_id)" : ""}`).eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, e: data as unknown as Edition };
@@ -37,20 +38,32 @@ export default async function EditionPage({ params, searchParams }: Props) {
   const { vue, limite } = await searchParams;
   const view = !userId ? "fiches" : vue === "lecture" || vue === "fiches" ? vue : "tomes";
   const reading = view === "lecture";
-  const [volumes, dates, expected] = await Promise.all([
-    supabase.from("volume").select(`id, number, label${userId ? ", copy(id), reading(read_on)" : ""}`).eq("edition_id", id).order("number"),
+  const [volumes, dates, story, expected] = await Promise.all([
+    supabase.from("volume").select(`id, number, label${userId ? ", copy(id), reading(read_on), wish(volume_id)" : ""}`).eq("edition_id", id).order("number"),
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("edition_id", id),
+    supabase.from("edition_story").select("summary, from_publisher, first_year, last_year").eq("edition_id", id).maybeSingle(),
     // Réservée aux comptes : un visiteur ne voit que les vraies dates.
     userId ? supabase.from("expected_next").select("number, expected_on").eq("edition_id", id).maybeSingle() : null,
   ]);
-  const error = volumes.error ?? dates.error ?? expected?.error;
+  const error = volumes.error ?? dates.error ?? story.error ?? expected?.error;
   if (error) throw error;
   const qc = new Map((dates.data as VolumeQc[]).map((d) => [d.volume_id, d]));
-  const rows = volumes.data as unknown as { id: number; number: number | null; label: string | null; copy?: object[]; reading?: object[] }[];
+  const rows = volumes.data as unknown as { id: number; number: number | null; label: string | null; copy?: object[]; reading?: object[]; wish?: object[] }[];
   const list = rows.map((v) => ({
     id: v.id, number: v.number, name: v.label ?? `Tome ${v.number}`, short: v.number ?? "HS",
-    owned: !!v.copy?.length, read: !!v.reading?.length, qc: qc.get(v.id),
+    owned: !!v.copy?.length, read: !!v.reading?.length, wished: !!v.wish?.length, qc: qc.get(v.id),
   }));
+  const about = story.data as { summary: string | null; from_publisher: boolean; first_year: number | null; last_year: number | null } | null;
+  const status = statusLabel(e.status, about?.last_year ?? null, e.series.ended, Number(todayInQuebec().slice(0, 4)), list.length);
+  const facts = ([
+    ["Type", e.series.audience],
+    ["Genres", e.series.genres.join(", ")],
+    ["Parution", status],
+    [`Parution ${e.series.origin ? "en Corée du Sud" : "au Japon"}`, span(e.series.started, e.series.ended, !e.series.ended)],
+    ["En français", span(about?.first_year ?? null, about?.last_year ?? null, status === "En cours")],
+  ] as [string, string | null][]).filter(([, value]) => value);
+  const wanted = list.filter((v) => !v.owned && !v.qc?.upcoming);
+  const wished = wanted.length > 0 && wanted.every((v) => v.wished);
   const next = Math.floor(Math.max(0, ...rows.map((v) => Number(v.number)))) + 1;
   const numbered = list.filter((v) => v.number !== null);
   const mine = numbered.filter((v) => v.owned);
@@ -68,23 +81,49 @@ export default async function EditionPage({ params, searchParams }: Props) {
           <Cover className="w-32 shrink-0 sm:w-48" volume={front.map((v) => v.id)} title={e.series.title} number={front[0]?.number} large eager />
           <div className="min-w-0 flex-1">
             <h1 className="title leading-tight">{e.series.title}</h1>
-            <p className="mt-1 text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}{e.status === "finished" && ", série terminée"}</p>
+            <p className="mt-1 text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}</p>
             {!userId ? <p className="mt-3 sm:text-lg">{list.length} tome{list.length > 1 && "s"} en français au catalogue.</p> : <><p className="mt-3 mb-3 sm:text-lg">Tu as {list.filter((v) => v.owned).length} des {list.length} tomes au catalogue{list.some((v) => v.read) && ` et tu en as lu ${list.filter((v) => v.read).length}`}.</p>
             <Shelf numbers={numbered.map((v) => v.number!)} owned={numbered.filter((v) => v.owned).map((v) => v.number!)} upcoming={numbered.filter((v) => v.qc?.upcoming).map((v) => v.number!)} /></>}
           </div>
         </div>
+        <section aria-label="La série" className="max-w-prose space-y-4">
+          <dl className="flex flex-wrap gap-x-8 gap-y-3">
+            {facts.map(([term, value]) => <div key={term}><dt className="text-sm text-soft">{term}</dt><dd className="font-bold">{value}</dd></div>)}
+          </dl>
+          {about?.summary && <div>
+            {about.summary.length <= 260 ? <p className="leading-relaxed">{about.summary}</p> : (
+              // Replié : la grille des tomes, l'usage quotidien, reste à portée de pouce.
+              <details className="group">
+                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                  <span className="line-clamp-4 leading-relaxed group-open:line-clamp-none">{about.summary}</span>
+                  <span className="inline-flex min-h-11 items-center font-bold underline underline-offset-4 group-open:hidden">Lire la suite</span>
+                </summary>
+              </details>
+            )}
+            {about.from_publisher && <p className="mt-2 text-sm text-soft">Résumé du premier tome par l&apos;éditeur, transmis par la Bibliothèque nationale de France.</p>}
+          </div>}
+        </section>
         {userId && <nav aria-label="Que veux-tu faire?" className="grid max-w-md grid-cols-3 rounded-full bg-sheet p-1">
           {([["Mes tomes", "tomes"], ["Ma lecture", "lecture"], ["Fiches", "fiches"]] as const).map(([name, key]) => (
             <Link key={key} scroll={false} href={`/edition/${e.id}${key === "tomes" ? "" : `?vue=${key}`}`} aria-current={view === key ? "page" : undefined}
               className="flex min-h-11 items-center justify-center rounded-full font-bold text-soft hover:text-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper">{name}</Link>
           ))}
         </nav>}
-        {!e.follow?.length && (
-          <form action={followEdition}>
-            <input type="hidden" name="edition" value={e.id} />
-            <button className="button">Suivre cette série</button>
-          </form>
-        )}
+        {(!e.follow?.length || (userId && wanted.length > 0)) && <div className="flex flex-wrap gap-2">
+          {!e.follow?.length && (
+            <form action={followEdition}>
+              <input type="hidden" name="edition" value={e.id} />
+              <button className="button">Suivre cette série</button>
+            </form>
+          )}
+          {userId && wanted.length > 0 && (
+            <form action={toggleSeriesWish}>
+              <input type="hidden" name="edition" value={e.id} />
+              <input type="hidden" name="wished" value={wished ? "1" : "0"} />
+              <button className="button-quiet">{wished ? "Retirer de mes envies" : mine.length ? "Ajouter ce qui manque à mes envies" : "Ajouter la série à mes envies"}</button>
+            </form>
+          )}
+        </div>}
         {coming.length > 0 && (
           <section className="rounded-2xl bg-next px-5 py-4 text-paper">
             <h2 className="font-bold">À venir au Québec</h2>
