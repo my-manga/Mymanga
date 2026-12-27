@@ -17,7 +17,10 @@ export default async function NewPage({ searchParams }: { searchParams: Promise<
   const query = supabase.from(userId ? "new_volumes" : "new_releases").select("*");
   const { data, error } = await (view ? query.eq("followed", true) : query).order("seen_on", { ascending: false }).order("title").order("volume_id").limit(300);
   if (error) throw error;
-  const months = [...Map.groupBy(data as NewVolume[], (v) => monthOf(v.seen_on))];
+  const all = data as NewVolume[];
+  // Une réédition n'est une nouvelle que pour qui la suit : les autres passent à la fin.
+  const again = all.filter((v) => v.edition_name !== "Simple" && !v.followed);
+  const months = [...Map.groupBy(all.filter((v) => !again.includes(v)), (v) => monthOf(v.seen_on)), ...(again.length ? [["Rééditions et éditions spéciales", again] as const] : [])];
 
   return (
     <>

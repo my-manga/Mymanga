@@ -26,10 +26,10 @@ describe("découverte d'une série à la BnF", () => {
   it("sépare les éditions au lieu de refuser la série", () => {
     const names = (rs: BnfRecord[]) => discoverEditions("Bleach", rs).map((e) => [e.name, e.publisher, e.count]);
     const old = set("A", 1, 25, { year: 2001 }), recent = set("B", 1, 25, { year: 2017 });
-    expect(names([...old, ...recent]).toSorted()).toEqual([["de 2001, 18 cm", "Glénat", 25], ["de 2017, 18 cm", "Glénat", 25]]);
+    expect(names([...old, ...recent]).toSorted()).toEqual([["de 2001", "Glénat", 25], ["de 2017", "Glénat", 25]]);
     // L'édition courante reste « Simple »; une réimpression partielle ne compte pas, un grand format oui.
     expect(names([...old, ...set("C", 1, 10, { year: 2012 }), ...set("D", 1, 12, { year: 2020, height: "22 cm" }), ...set("E", 1, 12, { publisher: "pika", year: 2019 })]))
-      .toEqual([["Simple", "Glénat", 25], ["de 2020, 22 cm", "Glénat", 12], ["de 2019, 18 cm", "Pika", 12]]);
+      .toEqual([["Simple", "Glénat", 25], ["de 2020", "Glénat", 12], ["de 2019", "Pika", 12]]);
     expect(names([...old, ...recent, ...set("F", 1, 8, { height: "22 cm" }).filter((r) => r.number! % 3)])).toHaveLength(2);
   });
   it("reconnaît les noms d'éditeurs de la BnF", () => {

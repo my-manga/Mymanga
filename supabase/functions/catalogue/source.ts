@@ -1,8 +1,9 @@
 import { fetchByIsbn, fetchVolumes } from "../../../scripts/bnf-lib";
 import { findCovers, type Found } from "../../../scripts/covers-lib";
+import { findEndings, type Ongoing } from "../../../scripts/endings-lib";
 import { detailsOf, findReleases, toFetch, type Known } from "../../../scripts/releases-lib";
 
-/** Appelée par pg_cron : cherche les nouveaux tomes à la BnF, complète les fiches et trouve les couvertures manquantes. Sans danger si on l'appelle à la main. */
+/** Appelée par pg_cron : cherche les nouveaux tomes à la BnF, complète les fiches, trouve les couvertures manquantes et repère les séries terminées. Sans danger si on l'appelle à la main. */
 declare const Deno: { env: { get(name: string): string | undefined }; serve(handler: () => Promise<Response>): void };
 
 const chunks = <T>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
@@ -13,7 +14,7 @@ async function rpc<T>(name: string, body: object): Promise<T> {
     method: "POST", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`${name} : ${res.status} ${await res.text()}`);
-  return res.json() as Promise<T>;
+  return (res.status === 204 ? null : await res.json()) as T;
 }
 
 async function releases(): Promise<number> {
@@ -35,12 +36,23 @@ async function covers(): Promise<number> {
   return items.length ? rpc<number>("save_covers", { items }) : 0;
 }
 
+async function endings(): Promise<number> {
+  const editions = await rpc<Ongoing[]>("claim_endings", {});
+  try {
+    const ids = await findEndings(editions);
+    return ids.length ? await rpc<number>("save_endings", { ids }) : 0;
+  } catch (e) {
+    await rpc("retry_endings", {});
+    throw e;
+  }
+}
+
 Deno.serve(async () => {
-  const results = await Promise.allSettled([releases(), details(), covers()]);
+  const results = await Promise.allSettled([releases(), details(), covers(), endings()]);
   for (const r of results) if (r.status === "rejected") console.error(r.reason);
   const value = (r: PromiseSettledResult<number>) => (r.status === "fulfilled" ? r.value : "échec");
-  const [tomes, fiches, couvertures] = results.map(value);
-  const body = { tomes, fiches, couvertures };
+  const [tomes, fiches, couvertures, fins] = results.map(value);
+  const body = { tomes, fiches, couvertures, fins };
   console.log(JSON.stringify(body));
   return Response.json(body, { status: results.every((r) => r.status === "fulfilled") ? 200 : 502 });
 });

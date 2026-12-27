@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Buy, Disclosure } from "@/components/buy";
+import { Buy, BuyByTitle, Disclosure } from "@/components/buy";
 import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { requireUser } from "@/lib/supabase/server";
@@ -22,7 +22,7 @@ export default async function ShoppingPage() {
         <div>
           <h1 className="title">À acheter</h1>
           <p className="mt-2 text-lg">{list.length ? "Le prochain tome qui te manque dans chaque série. Les plus proches d'être complètes sont en haut." : "Il ne te manque aucun tome paru dans les séries que tu suis."}</p>
-          {list.some((r) => r.isbn13) && <Disclosure />}
+          {list.length > 0 && <Disclosure />}
         </div>
         <ul className="rows">
           {list.map((r) => (
@@ -32,7 +32,7 @@ export default async function ShoppingPage() {
               <h2 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/tome/${r.volume_id}`}>{r.title}, {r.label ?? `tome ${r.number}`}</Link></h2>
               {r.edition_name !== "Simple" && <p className="text-soft">Édition {r.edition_name}</p>}
               <p>{r.missing === 1 ? "C'est le dernier qui te manque" : `Il t'en manque ${r.missing}`}</p>
-              {r.isbn13 && <Buy isbn={r.isbn13} />}
+              {r.isbn13 ? <Buy isbn={r.isbn13} /> : <BuyByTitle name={`${r.title} ${r.label ?? `tome ${r.number}`}`} />}
               </div>
             </li>
           ))}
