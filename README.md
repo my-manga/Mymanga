@@ -55,6 +55,8 @@ La fonction Supabase `catalogue` cherche chaque jour à la BnF les prochains tom
 ## Dates et prix du Québec
 `npm run librairie -- import/fichier.csv` charge le fichier remis par leslibraires.ca : une colonne ISBN, puis la date de parution, le prix, ou les deux. Relançable : la dernière valeur remplace l'ancienne. Leurs conditions interdisent d'extraire ces données du site sans leur accord.
 
+Sans fichier, les dates et les prix du Québec viennent des listes publiques d'Interforum Canada, distributeur de Kurokawa, Ki-oon et Kbooks entre autres (`scripts/interforum-lib.ts`). La fonction `catalogue` lit une page aux deux heures, jamais plus, et ne garde que l'ISBN, la date et le prix. Leur API est fermée : on ne l'utilise pas. Prologue interdit la rediffusion sans autorisation et Hachette Canada ne publie qu'une sélection : ces deux sources sont exclues.
+
 ## Compléter les ISBN
 ```bash
 npm run isbn -- --dry-run
