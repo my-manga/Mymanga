@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Buy, BuyByTitle, Disclosure } from "@/components/buy";
 import { Cover } from "@/components/cover";
+import { formatPrice } from "@/components/offer";
 import { Header } from "@/components/header";
 import { requireUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "À acheter" };
 
-type Want = { edition_id: number; title: string; edition_name: string; volume_id: number; number: number | null; label: string | null; isbn13: string | null; missing: number };
+type Want = { edition_id: number; title: string; edition_name: string; volume_id: number; number: number | null; label: string | null; isbn13: string | null; missing: number; price_cents: number | null };
 
 export default async function ShoppingPage() {
   const { supabase } = await requireUser();
@@ -15,6 +16,8 @@ export default async function ShoppingPage() {
   const { data, error } = await supabase.from("my_wants").select("*").order("started", { ascending: false }).order("missing").order("title").order("edition_id");
   if (error) throw error;
   const list = data as Want[];
+  const priced = list.filter((r) => r.price_cents);
+  const total = priced.reduce((sum, r) => sum + r.price_cents!, 0);
   return (
     <>
       <Header />
@@ -22,6 +25,7 @@ export default async function ShoppingPage() {
         <div>
           <h1 className="title">À acheter</h1>
           <p className="mt-2 text-lg">{list.length ? "Le prochain tome qui te manque dans chaque série. Les plus proches d'être complètes sont en haut." : "Il ne te manque aucun tome paru dans les séries que tu suis."}</p>
+          {priced.length > 1 && <p className="mt-2">{priced.length === list.length ? `Ces ${list.length} tomes` : `Les ${priced.length} tomes dont on a le prix`} coûtent <strong>{formatPrice(total)}</strong> avant taxes.</p>}
           {list.length > 0 && <Disclosure />}
         </div>
         <ul className="rows">
@@ -32,7 +36,7 @@ export default async function ShoppingPage() {
               <h2 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/tome/${r.volume_id}`}>{r.title}, {r.label ?? `tome ${r.number}`}</Link></h2>
               {r.edition_name !== "Simple" && <p className="text-soft">Édition {r.edition_name}</p>}
               <p>{r.missing === 1 ? "C'est le dernier qui te manque" : `Il t'en manque ${r.missing}`}</p>
-              {r.isbn13 ? <Buy isbn={r.isbn13} /> : <BuyByTitle name={`${r.title} ${r.label ?? `tome ${r.number}`}`} />}
+              {r.isbn13 ? <Buy isbn={r.isbn13} cents={r.price_cents} /> : <BuyByTitle name={`${r.title} ${r.label ?? `tome ${r.number}`}`} />}
               </div>
             </li>
           ))}

@@ -72,6 +72,7 @@ export default async function VolumePage({ params }: Props) {
   const book = [...v.volume_isbn.filter((i) => i.isbn13 === isbn), ...others];
   const fact = <K extends keyof Isbn>(key: K) => book.find((i) => i[key] !== null)?.[key] ?? null;
   // Ces deux marchands ont leurs propres boutons : ici, seulement les prix relevés ailleurs.
+  const local = v.offer.find((o) => o.retailer.name === "leslibraires.ca" && Date.parse(todayInQuebec()) - Date.parse(o.checked_at) < 60 * 86_400_000);
   const offers = v.offer.filter((o) => !/^(leslibraires|amazon)/i.test(o.retailer.name)).toSorted((a, b) => (a.price_cents ?? Infinity) - (b.price_cents ?? Infinity));
 
   const series = (all.data as unknown as Sibling[]).map((s) => ({ ...s, owned: !!s.copy?.length }));
@@ -157,7 +158,7 @@ export default async function VolumePage({ params }: Props) {
             <h2 className="subtitle">Acheter</h2>
             {isbn ? (
               <div className="mt-2 space-y-2">
-                <Buy isbn={isbn} primary={!owned} />
+                <Buy isbn={isbn} primary={!owned} cents={local?.price_cents} />
                 <p>Sur leslibraires.ca, tu choisis ta librairie indépendante.</p>
                 {others.length > 0 && (
                   <ul className="space-y-2">{others.map((i) => (
