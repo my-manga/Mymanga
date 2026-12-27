@@ -17,6 +17,7 @@
     "editions": "tsx scripts/editions.ts",
     "setup": "tsx scripts/setup.ts",
     "catalogue": "tsx scripts/catalogue.ts",
+    "function": "esbuild supabase/functions/catalogue/source.ts --bundle --format=esm --external:fast-xml-parser --charset=utf8 --outfile=supabase/functions/catalogue/index.js",
     "backup": "tsx scripts/backup.ts"
   },
   "dependencies": {
