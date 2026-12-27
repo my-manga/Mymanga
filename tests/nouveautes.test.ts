@@ -7,11 +7,11 @@ let t: Awaited<ReturnType<typeof testDb>>;
 const rows = async (sql: string) => (await t.db.query<Record<string, unknown>>(sql)).rows;
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 const year = (days: number) => ago(days).slice(0, 4);
-const isbn = (s: string, n: number, code: string, days: number, y = year(days)) => ({ "Série": s, "Éditeur": "Glénat", "Tome": String(n), "ISBN": code, "Année": y, "Entrée BnF": ago(days) });
+const isbn = (s: string, n: number, code: string, days: number, y = year(days)) => ({ "Série": s, "Éditeur": "Pika", "Tome": String(n), "ISBN": code, "Année": y, "Entrée BnF": ago(days) });
 
 beforeAll(async () => {
   t = await testDb();
-  const series = [["Bleach", "10"], ["Naruto", "5"], ["Vieux", "3"]].map(([s, n]) => ({ "Série": s!, "Éditeur": "Glénat", "Tomes parus en français": n! }));
+  const series = [["Bleach", "10"], ["Naruto", "5"], ["Vieux", "3"]].map(([s, n]) => ({ "Série": s!, "Éditeur": "Pika", "Tomes parus en français": n! }));
   const isbns = [isbn("Bleach", 8, "9782723470346", 190), isbn("Bleach", 9, "9782344062814", 100), isbn("Bleach", 10, "9782344065662", 10),
     isbn("Naruto", 5, "9782344068922", 30), { ...isbn("Vieux", 3, "9782344071137", 700) }];
   await importCatalogue(t.db, { series, isbns });
@@ -39,7 +39,7 @@ it("liste les tomes arrivés depuis six mois, avec ce que je possède", async ()
 it("annonce le tome suivant des séries actives, puis laisse place à ma date", async () => {
   await t.as("authenticated", ALICE);
   const next = await rows("select title, number, expected_on::text as on from my_next");
-  expect(next).toEqual([{ title: "Bleach", number: 11, on: ago(10 - 90) }]);
+  expect(next).toEqual([{ title: "Bleach", number: 11, on: ago(10 - 21 - 90) }]); // entrée à la BnF, plus trois semaines, plus un rythme de 90 jours
   const [{ id }] = await rows("select add_next_volume((select edition_id from my_next), 11) id") as [{ id: number }];
   await rows(`insert into release_note values ('${ALICE}', ${id}, '${ago(-60)}')`);
   expect(await rows("select * from my_next")).toEqual([]);
@@ -61,6 +61,29 @@ it("ignore la réimpression d'un vieux tome", async () => {
   await t.as("postgres");
   await rows("update volume_isbn set published_year = 2010 where isbn13 = '9782344068922'");
   expect(await rows("select 1 from new_volumes where title = 'Naruto'")).toEqual([]);
+});
+
+it("n'estime que les rythmes fiables", async () => {
+  await t.as("postgres");
+  const expected = () => rows("select number, expected_on::text as on from expected_next");
+  await rows("delete from release_note");
+  expect(await expected()).toEqual([{ number: 11, on: ago(10 - 21 - 90) }]);
+  // La vraie arrivée au Québec remplace l'entrée à la BnF.
+  await rows("insert into source (name, kind) values ('Test', 'web')");
+  await rows(`insert into release_date (volume_id, territory, source_id, released_on) select volume_id, 'QC', (select id from source where name = 'Test'), '${ago(4)}' from volume_isbn where isbn13 = '9782344065662'`);
+  const gap = Math.round((79 - 4 + 90) / 2);
+  expect(await expected()).toEqual([{ number: 11, on: ago(4 - gap) }]);
+  // Kana et Glénat déposent par lots : sans vraie date, rien.
+  await rows("update publisher set name = 'Kana'");
+  expect((await expected()).length).toBe(1);
+  await rows("delete from release_date");
+  expect(await expected()).toEqual([]);
+  await rows("update publisher set name = 'Pika'");
+  // Un rythme en dents de scie ne donne rien.
+  await rows(`update volume_isbn set listed_on = '${ago(300)}' where isbn13 = '9782723470346'`);
+  expect(await expected()).toEqual([]);
+  await t.as("anon");
+  expect(await expected()).toEqual([]); // lisible sans compte
 });
 
 it("lit la date d'entrée dans la notice", () => {
