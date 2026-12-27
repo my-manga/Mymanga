@@ -8,6 +8,7 @@ import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Offer } from "@/components/offer";
 import { Shelf } from "@/components/shelf";
+import { HOSTED_COVERS } from "@/lib/hosted-covers";
 import { describeQcDate, formatDay, monthOf, todayInQuebec } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
@@ -232,7 +233,7 @@ export default async function VolumePage({ params }: Props) {
             <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
               {facts.map(([term, value]) => <div key={term} className="min-w-0"><dt className="text-sm text-soft">{term}</dt><dd className="font-bold break-words">{value}</dd></div>)}
             </dl>
-            <p className="mt-4 text-sm text-soft">Couverture et informations : Bibliothèque nationale de France{isbn && fact("cover_hash") ? <> et <a className="underline" href={`https://inventaire.io/entity/isbn:${isbn}`}>Inventaire</a></> : null}.</p>
+            <p className="mt-4 text-sm text-soft">{isbn && HOSTED_COVERS.has(isbn) ? "Couverture de l'éditeur. Informations" : "Couverture et informations"} : Bibliothèque nationale de France{isbn && fact("cover_hash") ? <> et <a className="underline" href={`https://inventaire.io/entity/isbn:${isbn}`}>Inventaire</a></> : null}.</p>
           </section>
 
           {owned && (
