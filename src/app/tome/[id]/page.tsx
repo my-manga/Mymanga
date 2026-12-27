@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { giveBack, toggleRead, toggleVolume } from "@/app/actions";
 import { Buy, Disclosure } from "@/components/buy";
+import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Offer } from "@/components/offer";
 import { describeQcDate, formatDay } from "@/lib/dates";
@@ -43,13 +44,19 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-xl space-y-7 px-4 pb-16">
+      <main className="mx-auto max-w-4xl gap-10 px-4 pb-16 md:grid md:grid-cols-[18rem_1fr]">
+        <Backdrop volume={v.id} />
         <div>
-          <h1 className="font-display text-3xl leading-tight">{v.edition.series.title}, {v.label ?? `tome ${v.number}`}</h1>
+          <Cover className="mx-auto w-52 md:w-full" volume={v.id} title={v.edition.series.title} number={v.number} large eager />
+          <p className="mt-3 text-center text-xs text-soft">Couvertures : Bibliothèque nationale de France</p>
+        </div>
+        <div className="mt-6 space-y-7 md:mt-0">
+        <div>
+          <h1 className="title leading-tight">{v.edition.series.title}, {v.label ?? `tome ${v.number}`}</h1>
           <p className="mt-1 text-lg text-soft">{v.edition.publisher.name}{v.edition.name !== "Simple" && `, édition ${v.edition.name}`}</p>
         </div>
-        <div className={`p-5 ${owned ? "bg-ink text-sheet" : date.upcoming ? "bg-next" : "border-2 border-dashed border-ink"}`}>
-          <p className="font-display text-2xl">{owned ? "Tu l'as" : date.upcoming ? "À venir" : "Tu ne l'as pas"}</p>
+        <div className={`rounded-2xl p-5 ${owned ? "bg-ink text-paper" : date.upcoming ? "bg-next text-paper" : "bg-sheet"}`}>
+          <p className="subtitle text-2xl">{owned ? "Tu l'as" : date.upcoming ? "À venir" : "Tu ne l'as pas"}</p>
           <p className="mt-1">{date.qc_date_status === "unknown" ? "Date au Québec inconnue" : `Au Québec : ${describeQcDate(date.qc_date, date.qc_date_status)}`}</p>
           {read && <p className="mt-1">Tu l&apos;as lu{v.reading[0]!.read_on && `, noté le ${formatDay(v.reading[0]!.read_on)}`}</p>}
         </div>
@@ -58,7 +65,7 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
           <input type="hidden" name="edition" value={v.edition.id} />
           <input type="hidden" name="volume" value={v.id} />
           <input type="hidden" name="owned" value={owned ? "1" : "0"} />
-          <button className="button-quiet">{owned ? "Retirer de ma collection" : "Ajouter à ma collection"}</button>
+          <button className={owned ? "button-quiet" : "button"}>{owned ? "Retirer de ma collection" : "Ajouter à ma collection"}</button>
         </form>
         <form action={toggleRead}>
           <input type="hidden" name="edition" value={v.edition.id} />
@@ -68,12 +75,12 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
         </form>
         </div>
         {date.qc_date_status !== "confirmed" && <section>
-          <h2 className="text-xl font-bold">Date de sortie</h2>
+          <h2 className="subtitle">Date de sortie</h2>
           <DateForm volume={v.id} date={date.qc_date_status === "mine" ? date.qc_date : null} />
         </section>}
         {owned && (
           <section>
-            <h2 className="text-xl font-bold">Prêt</h2>
+            <h2 className="subtitle">Prêt</h2>
             {v.copy.filter((c) => c.lent_to).map((c) => (
               <form key={c.id} action={giveBack} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <input type="hidden" name="volume" value={v.id} />
@@ -86,7 +93,7 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
           </section>
         )}
         <section>
-          <h2 className="text-xl font-bold">Acheter</h2>
+          <h2 className="subtitle">Acheter</h2>
           {isbn ? (
             <div className="mt-2 space-y-2">
               <Buy isbn={isbn} primary={!owned} />
@@ -113,6 +120,7 @@ export default async function VolumePage({ params }: { params: Promise<{ id: str
         </section>
         {isbn && <p>ISBN : {isbn}</p>}
         <Link className="inline-flex min-h-11 items-center underline" href={`/edition/${v.edition.id}`}>Voir tous mes tomes de cette série</Link>
+        </div>
       </main>
     </>
   );

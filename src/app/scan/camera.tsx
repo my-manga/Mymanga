@@ -62,7 +62,7 @@ export function Camera({ onIsbn }: { onIsbn: (isbn: string) => void }) {
 
   return (
     <div>
-      <video ref={video} muted playsInline aria-label="Image de la caméra" className="aspect-[4/3] w-full bg-ink object-cover" />
+      <video ref={video} muted playsInline aria-label="Image de la caméra" className="aspect-[4/3] w-full rounded-2xl bg-sheet object-cover" />
       <p role="status" className="mt-2 font-bold">{message}</p>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useState, useTransition, type ReactNode, type SubmitEvent } from "react";
+import { Cover } from "@/components/cover";
 import { ShopLinks } from "@/components/buy";
 import { toIsbn13 } from "@/lib/isbn";
 import { addScanned, linkIsbn, lookupIsbn, type ScanResult } from "./actions";
@@ -69,10 +70,13 @@ export function Scanner({ editions, disclosure }: { editions: Edition[]; disclos
     <div className="mt-5 space-y-5">
       {found ? (
         <>
-          <div role="status" className={`p-5 ${found.owned ? "bg-ink text-sheet" : "border-2 border-dashed border-ink"}`}>
-            <p className="font-display text-3xl leading-tight">{added ? "Ajouté" : found.owned ? "Tu l'as déjà" : "Tu ne l'as pas"}</p>
+          <div role="status" className={`flex items-center gap-5 rounded-2xl p-5 ${found.owned ? "bg-next text-paper" : "bg-sheet"}`}>
+            <Cover className="w-28 shrink-0" volume={found.volume_id} title={found.title} number={found.number} eager />
+            <div className="min-w-0">
+            <p className="title leading-tight">{added ? "Ajouté" : found.owned ? "Tu l'as déjà" : "Tu ne l'as pas"}</p>
             <p className="mt-2 text-xl font-bold">{found.title}, {found.label ?? `tome ${found.number}`}</p>
             {found.edition_name !== "Simple" && <p>Édition {found.edition_name}</p>}
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             {!found.owned && <button className="button" disabled={pending} onClick={() => run(() => addScanned(isbn), () => setAdded(true))}>Ajouter à ma collection</button>}
@@ -89,7 +93,7 @@ export function Scanner({ editions, disclosure }: { editions: Edition[]; disclos
       ) : (
         <>
           <div role="status">
-            <p className="font-display text-2xl leading-tight">On ne connaît pas encore ce code</p>
+            <p className="subtitle text-2xl leading-tight">On ne connaît pas encore ce code</p>
             <p className="mt-2">Dis-nous quel tome c&apos;est. La prochaine fois, le scan le reconnaîtra. ISBN : {isbn}</p>
           </div>
           {editions.length > 0 && (

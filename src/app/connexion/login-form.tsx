@@ -13,16 +13,16 @@ export function LoginForm() {
         <>
           <form action={verify} className="space-y-3">
             <input type="hidden" name="email" value={sent.email} />
-            <label className="block font-bold" htmlFor="code">Code envoyé à {sent.email}</label>
+            <label className="block font-bold" htmlFor="code">Courriel envoyé à {sent.email}</label>
+            <p>Ouvre le lien reçu, ou entre le code si le courriel en contient un.</p>
             <div className="flex gap-2">
               <input className="field tracking-widest" id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,12}" required autoFocus />
               <button className="button shrink-0" disabled={verifying}>Se connecter</button>
             </div>
-            <p>Si tu reçois un lien plutôt qu&apos;un code, ouvre-le dans ce navigateur.</p>
           </form>
           <form action={send}>
             <input type="hidden" name="email" value={sent.email} />
-            <button className="min-h-11 cursor-pointer underline" disabled={sending}>Envoyer un nouveau code</button>
+            <button className="min-h-11 cursor-pointer underline" disabled={sending}>Renvoyer le courriel</button>
           </form>
         </>
       ) : (
@@ -30,7 +30,7 @@ export function LoginForm() {
           <label className="block font-bold" htmlFor="email">Courriel</label>
           <div className="flex gap-2">
             <input className="field" id="email" name="email" type="email" autoComplete="email" required />
-            <button className="button shrink-0" disabled={sending}>Recevoir un code</button>
+            <button className="button shrink-0" disabled={sending}>Recevoir le courriel</button>
           </div>
         </form>
       )}

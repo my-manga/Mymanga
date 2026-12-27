@@ -94,7 +94,7 @@ Sur Windows, `Installer MyManga.cmd` planifie la copie chaque soir à 20 h, ou d
 3. **Vercel :** importe le dépôt avec deux variables, `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. L'app roule à Montréal (`vercel.json`). Le forfait gratuit est réservé à un usage non commercial.
 4. **Retour de connexion :** dans Supabase, « Authentication », puis « URL Configuration », mets l'adresse du site dans « Site URL » et `https://ton-site/auth/callback` dans « Redirect URLs ».
 
-L'app fonctionne à partir d'ici, pour toi. Le courriel par défaut de Supabase contient un lien, limité à quelques envois par heure et aux membres de ton équipe Supabase.
+L'app fonctionne à partir d'ici, pour toi. Le courriel par défaut de Supabase contient un lien, qui s'ouvre dans n'importe quel navigateur. Il est limité à quelques envois par heure et aux membres de ton équipe Supabase.
 
 **Avant d'inviter d'autres gens :**
 - Configure un SMTP dans Supabase, colle `supabase/templates/code.html` dans les modèles « Confirm signup » et « Magic link », et règle le code à 6 chiffres. Sur iPhone, un code marche dans l'app installée; un lien ouvrirait Safari.

@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { supabaseEnv } from "./env";
@@ -18,6 +19,12 @@ export async function createClient() {
       },
     },
   });
+}
+
+/** Pour envoyer le courriel de connexion : son lien s'ouvre dans n'importe quel navigateur, pas seulement celui de la demande. */
+export function createLinkClient() {
+  const { url, key } = supabaseEnv();
+  return createPlainClient(url, key, { auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 }
 
 /** À appeler dans chaque page et action privée : proxy.ts ne sert pas de barrière de sécurité. */

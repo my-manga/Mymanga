@@ -1,12 +1,13 @@
 // Garde une copie de la collection pour le magasin sans réseau. Le réseau passe toujours en premier.
 const PAGES = "mymanga-pages-1";
 const FILES = "mymanga-fichiers-1";
+const COVERS = "mymanga-couvertures-1";
 const KEEP = /^\/(collection|achats|lecture|prets|sorties|edition\/\d+|tome\/\d+)$/;
 const OFFLINE = "/hors-ligne";
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(FILES).then((c) => c.add(OFFLINE)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const name of await caches.keys()) if (name.startsWith("mymanga-") && name !== PAGES && name !== FILES) await caches.delete(name);
+  for (const name of await caches.keys()) if (name.startsWith("mymanga-") && name !== PAGES && name !== FILES && name !== COVERS) await caches.delete(name);
   await self.clients.claim();
 })()));
 
@@ -17,20 +18,22 @@ self.addEventListener("message", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  if (url.pathname.startsWith("/_next/static/")) e.respondWith(file(e.request));
+  if (url.pathname.startsWith("/_next/static/")) e.respondWith(file(e.request, FILES, 150));
+  else if (url.pathname.startsWith("/couverture/petite/")) e.respondWith(file(e.request, COVERS, 600));
   else if (e.request.mode === "navigate") e.respondWith(page(e, url));
 });
 
-async function file(request) {
-  const cache = await caches.open(FILES);
+async function file(request, name, max) {
+  const cache = await caches.open(name);
   const hit = await cache.match(request);
   if (hit) return hit;
   const res = await fetch(request);
-  if (res.ok) {
+  // Une image vide (.svg) veut dire « pas encore de couverture » : on la redemandera.
+  if (res.ok && !(name === COVERS && res.headers.get("content-type")?.includes("svg"))) {
     await cache.put(request, res.clone());
-    // Les fichiers des anciennes versions du site s'accumulent : on garde les plus récents.
+    // Les vieux fichiers s'accumulent : on garde les plus récents.
     const old = (await cache.keys()).filter((r) => new URL(r.url).pathname !== OFFLINE);
-    await Promise.all(old.slice(0, Math.max(0, old.length - 150)).map((r) => cache.delete(r)));
+    await Promise.all(old.slice(0, Math.max(0, old.length - max)).map((r) => cache.delete(r)));
   }
   return res;
 }

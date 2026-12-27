@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { giveBack } from "@/app/actions";
+import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { formatDay } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase/server";
@@ -19,13 +20,14 @@ export default async function LoansPage() {
       <Header />
       <main className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
         <div>
-          <h1 className="font-display text-3xl">Prêtés</h1>
+          <h1 className="title">Prêtés</h1>
           <p className="mt-2 text-lg">{loans.length ? "Les plus vieux prêts sont en haut." : "Tous tes tomes sont chez toi. Pour en prêter un, ouvre sa fiche."}</p>
         </div>
-        <ul className="divide-y-2 divide-ink/15">
+        <ul className="rows">
           {loans.map((l) => (
-            <li key={l.copy_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-              <div className="min-w-0">
+            <li key={l.copy_id} className="row">
+              <Cover volume={l.volume_id} title={l.title} number={l.number} />
+              <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/tome/${l.volume_id}`}>{l.title}, {l.label ?? `tome ${l.number}`}</Link></h2>
                 <p className="break-words">À {l.lent_to}, depuis le {formatDay(l.lent_on)}</p>
               </div>

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { todayInQuebec } from "@/lib/dates";
 import { inRanges, parseRanges } from "@/lib/ranges";
 import { siteUrl } from "@/lib/site";
-import { createClient, requireUser } from "@/lib/supabase/server";
+import { createClient, createLinkClient, requireUser } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; message?: string; email?: string; ranges?: string };
 
@@ -18,14 +18,14 @@ const idOf = (form: FormData, name: string) => {
 export async function sendCode(_: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get("email") ?? "").trim();
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Entre une adresse courriel valide." };
-  const supabase = await createClient();
+  const supabase = createLinkClient();
   const site = siteUrl();
   const { error } = await supabase.auth.signInWithOtp({ email, options: site ? { emailRedirectTo: `${site}/auth/callback` } : undefined });
   if (error) {
     console.error("sendCode", error.code);
     return { error: error.status === 429
-      ? "Trop de demandes. Attends une minute, puis demande un nouveau code."
-      : "Le code n'a pas pu être envoyé. Vérifie l'adresse et réessaie." };
+      ? "Trop de demandes. Attends une minute, puis demande un nouveau courriel."
+      : "Le courriel n'a pas pu être envoyé. Vérifie l'adresse et réessaie." };
   }
   return { email };
 }
@@ -37,6 +37,13 @@ export async function verifyCode(prev: FormState, form: FormData): Promise<FormS
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
   if (error) return { ...prev, error: "Ce code est invalide ou expiré. Vérifie-le ou demandes-en un autre." };
   redirect("/collection");
+}
+
+/** Ouvre la session portée par le lien du courriel. Renvoie false si elle est refusée. */
+export async function openLinkSession(access_token: string, refresh_token: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.setSession({ access_token: String(access_token), refresh_token: String(refresh_token) });
+  return !error;
 }
 
 export async function signOut() {
