@@ -118,4 +118,6 @@ L'app fonctionne à partir d'ici, pour toi. Le courriel par défaut de Supabase 
 - Configure un SMTP dans Supabase, colle `supabase/templates/code.html` dans les modèles « Confirm signup » et « Magic link », et règle le code à 6 chiffres. Sur iPhone, un code marche dans l'app installée; un lien ouvrirait Safari.
 - Remplis `NEXT_PUBLIC_CONTACT_EMAIL` et fais valider la page `/confidentialite`.
 
-**Alertes, plus tard :** vérifie ton domaine chez Resend et remplis les variables d'alertes de `.env.example`. Vercel appelle `/api/cron/alertes` chaque jour vers 8 h ou 9 h. Tant qu'il manque une variable, rien n'est envoyé.
+**Application :** le site s'installe depuis `/application`. Les notifications partent de la fonction `supabase/functions/notifications` (`npm run function:notifications` pour la rebâtir), appelée chaque heure par `supabase/planification.sql` et juste après une activation. Elle crée sa paire de clés au premier passage et la garde dans `push_key` : ne vide pas cette table, tous les appareils devraient se réabonner.
+
+**Courriels d'alerte, plus tard :** vérifie ton domaine chez Resend et remplis les variables d'alertes de `.env.example`. Vercel appelle `/api/cron/alertes` chaque jour vers 8 h ou 9 h. Tant qu'il manque une variable, rien n'est envoyé.

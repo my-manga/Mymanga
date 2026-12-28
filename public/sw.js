@@ -58,3 +58,23 @@ async function keep(key, res) {
   const html = (await res.text()).replace("<html ", '<html data-copie="" ');
   await (await caches.open(PAGES)).put(key, new Response(html, { headers }));
 }
+
+// ---------- Notifications ----------
+self.addEventListener("push", (e) => {
+  let m = {};
+  try { m = e.data?.json() ?? {}; } catch { /* message illisible : on affiche quand même quelque chose, l'iPhone l'exige */ }
+  e.waitUntil(Promise.allSettled([
+    self.registration.showNotification(m.title ?? "Du nouveau dans tes séries", { body: m.body, tag: m.tag, lang: "fr-CA", icon: "/icones/192.png", badge: "/icones/pastille.png", data: { url: m.url ?? "/alertes" } }),
+    m.count ? self.navigator.setAppBadge?.(m.count) : undefined,
+  ]));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url ?? "/alertes", location.origin);
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: "window", includeUncontrolled: true }))[0];
+    // Une fenêtre pas encore contrôlée par ce fichier refuse de naviguer : on en ouvre une autre.
+    if (open) try { return await (await open.navigate(url.href))?.focus(); } catch { /* suite */ }
+    return self.clients.openWindow(url.href);
+  })());
+});

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { InstallHint } from "@/components/app";
 import { Cover } from "@/components/cover";
 import { Filters } from "@/components/filters";
 import { Header } from "@/components/header";
@@ -54,6 +55,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
         ) : (
           <>
             <p className="mt-1 text-lg text-soft">Tu as {plural(owned, "tome")}. Il t&apos;en manque {missing} sur {plural(shelves.length, "série")}.</p>
+            <div className="mt-4 empty:hidden"><InstallHint /></div>
             <nav aria-label="Mes listes" className="mt-4 flex flex-wrap gap-2">
               {unread > 0 && <Link className="button-quiet" href="/lecture">À lire ({unread})</Link>}
               <Link className="button-quiet" href="/envies">Mes envies{wishes.count! > 0 && ` (${wishes.count})`}</Link>

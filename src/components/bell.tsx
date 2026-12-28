@@ -19,6 +19,8 @@ export function Bell() {
       : fetch("/alertes/nombre").then((r) => r.json()).then(({ n }: { n: number }) => { keep(n); return n; });
     load.then(setN).catch(() => {}); // sans chiffre, la cloche mène quand même aux alertes
   }, [path]);
+  // Le chiffre sur l'icône de l'application installée, là où l'appareil le permet.
+  useEffect(() => { void (path === "/alertes" ? navigator.clearAppBadge?.() : n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch(() => {}); }, [n, path]);
   const shown = path === "/alertes" ? 0 : n;
   return (
     <Link href="/alertes" aria-label={shown ? `Alertes, ${shown} ${shown > 1 ? "nouvelles" : "nouvelle"}` : "Alertes"} aria-current={path === "/alertes" ? "page" : undefined}
