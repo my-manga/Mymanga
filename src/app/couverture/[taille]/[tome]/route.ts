@@ -1,9 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
-import { HOSTED_COVERS } from "@/lib/hosted-covers";
+import { HOSTED_COVERS, PROMO_COVERS } from "@/lib/hosted-covers";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 const SIZES: Record<string, string> = { petite: "largeur=240&hauteur=360", grande: "largeur=600&hauteur=900" };
 const INVENTAIRE: Record<string, string> = { petite: "300x450", grande: "600x900" };
+const OPEN_LIBRARY: Record<string, string> = { petite: "M", grande: "L" };
 const BNF = "https://openapi.bnf.fr/couverture/image/image/recupererImage";
 const DAY = 86_400;
 /** Le CDN se vide à chaque déploiement, pas ce cache-ci : ni la base ni la BnF ne sont relancées pour rien. */
@@ -18,7 +19,7 @@ const reply = (body: BodyInit, type: string, seconds: number) => new Response(bo
 /**
  * Couverture d'un tome du catalogue (ou du premier de trois tomes qui en a une), prise à la BnF (Licence Ouverte) et gardée par le CDN.
  * Sans image à la BnF, celle d'Inventaire (inventaire.io) est servie de la même façon.
- * Quelques tomes absents des deux ont leur image dans public/couvertures.
+ * Puis celle d'Open Library. Quelques tomes absents des trois ont leur image dans public/couvertures.
  * On passe par ici pour ne pas donner aux sources l'adresse des visiteurs ni ce qu'ils collectionnent.
  */
 export async function GET(_: Request, { params }: { params: Promise<{ taille: string; tome: string }> }) {
@@ -30,7 +31,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
   const { url, key } = supabaseEnv();
   const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, ...kept(1 / 8) }) } });
   const [{ data, error }, special] = await Promise.all([
-    supabase.from("volume_isbn").select("isbn13, volume_id, cover_hash").in("volume_id", ids).order("published_year", { ascending: false, nullsFirst: false }).limit(12),
+    supabase.from("volume_isbn").select("isbn13, volume_id, cover_hash, cover_id").in("volume_id", ids).order("published_year", { ascending: false, nullsFirst: false }).limit(12),
     // La couverture d'un collector ne passe pas pour celle du tome, et l'inverse.
     supabase.from("variant").select("id, isbn13").or(`id.eq.${version ?? 0}${ids.length ? `,volume_id.in.(${ids})` : ""}`).not("isbn13", "is", null),
   ]);
@@ -39,7 +40,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
   let failed = false;
   const deadline = AbortSignal.timeout(8000); // pour tous les essais ensemble
   const collectors = new Set(special.data!.map((x) => x.isbn13));
-  const books = data!.toSorted((a, b) => ids.indexOf(String(a.volume_id)) - ids.indexOf(String(b.volume_id)) || Number(collectors.has(a.isbn13)) - Number(collectors.has(b.isbn13)));
+  const clean = data!.filter((b) => !PROMO_COVERS.has(b.isbn13));
+  const books = (clean.length ? clean : data!).toSorted((a, b) => ids.indexOf(String(a.volume_id)) - ids.indexOf(String(b.volume_id)) || Number(collectors.has(a.isbn13)) - Number(collectors.has(b.isbn13)));
   const own = special.data!.find((x) => String(x.id) === version)?.isbn13;
   // Le premier tome demandé passe avant les autres : son image hébergée ici évite de chercher ailleurs.
   const hosted = books.find((b) => b.volume_id === books[0]?.volume_id && HOSTED_COVERS.has(b.isbn13));
@@ -49,6 +51,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
     ...(own ? [`${BNF}?EAN=${own}&couverture=1&taille=originale&${size}`] : []),
     ...books.filter((b) => !b.cover_hash).slice(0, 6).map((b) => `${BNF}?EAN=${b.isbn13}&couverture=1&taille=originale&${size}`),
     ...books.filter((b) => b.cover_hash).slice(0, 2).map((b) => `https://inventaire.io/img/entities/${INVENTAIRE[taille]}/${b.cover_hash}`),
+    ...books.filter((b) => b.cover_id).slice(0, 2).map((b) => `https://covers.openlibrary.org/b/id/${b.cover_id}-${OPEN_LIBRARY[taille]}.jpg`),
   ];
   for (const source of sources) {
     try {

@@ -1,4 +1,4 @@
-/** Couvertures qu'aucune source ouverte n'a : le fichier est dans public/couvertures/<isbn>.webp. */
+/** Couvertures qu'aucune source ouverte n'a, ou qu'elle a fausses : le fichier est dans public/couvertures/<isbn>.webp. */
 export const HOSTED_COVERS: ReadonlySet<string> = new Set([
   "9782382882887", // The Gamer 4
   "9782382884560", // Solo Leveling 20
@@ -6,4 +6,121 @@ export const HOSTED_COVERS: ReadonlySet<string> = new Set([
   "9782382884584", // Solo Leveling 22
   "9782382884751", // Solo Leveling 23
   "9782811620509", // L'attaque des titans - Birth of Livaï 2
+  "9782505062677", // Black Butler 20
+  "9782505065456", // Black Butler 21
+  "9782505066132", // Black Butler 22
+  "9782505067771", // Black Butler 23
+  "9782505068907", // Black Butler 24
+  "9782344000717", // Bleach 60
+  "9782351420171", // Fullmetal Alchemist 1
+  "9791032711194", // Jujutsu Kaisen 14
+  "9791032711408", // Jujutsu Kaisen 15
+  "9791032711811", // Jujutsu Kaisen 16
+  "9791032711996", // Jujutsu Kaisen 17
+  "9791032712993", // Jujutsu Kaisen 19
+  "9791032716267", // Jujutsu Kaisen 25
+  "9782344004319", // One Piece 72
+  "9782382882870", // The Gamer 3
+  "9791032715895", // Akane-banashi 8
+  "9791032708002", // Beastars 16
+  "9791032708224", // Beastars 17
+  "9791032710791", // Beastars 20
+  "9791032711132", // Beastars 21
+  "9791032711392", // Beastars 22
+  "9791032708101", // Bride Stories 13
+  "9791032711842", // Bride Stories 14
+  "9791032707982", // Darwin's Game 22
+  "9791032710173", // Darwin's Game 23
+  "9791032711347", // Darwin's Game 24
+  "9791032712849", // Darwin's Game 25
+  "9791032713167", // Darwin's Game 26
+  "9791032711415", // Dead Mount Death Play 8
+  "9791032712498", // Dead Mount Death Play 9
+  "9791032712924", // Dead Mount Death Play 10
+  "9791032717271", // Dragon Hunt Tribe 2
+  "9791032707937", // Golden Kamui 22
+  "9791032708231", // Golden Kamui 23
+  "9791032711927", // Golden Kamui 26
+  "9791032712733", // Golden Kamui 27
+  "9791032716175", // Golden Kamui 31
+  "9791032711651", // Issak 12
+  "9791032713044", // Issak 13
+  "9782372875219", // L'enfant et le maudit 10
+  "9791032710951", // La danse du soleil et de la lune 1
+  "9791032711330", // La danse du soleil et de la lune 2
+  "9791032711743", // La danse du soleil et de la lune 3
+  "9791032712740", // La danse du soleil et de la lune 4
+  "9791032716786", // La danse du soleil et de la lune 7
+  "9791032708170", // Les carnets de l'apothicaire 4
+  "9791032710265", // Les carnets de l'apothicaire 6
+  "9791032710777", // Les carnets de l'apothicaire 7
+  "9791032711989", // Les carnets de l'apothicaire 10
+  "9791032713228", // Les carnets de l'apothicaire 11
+  "9791032708064", // Les liens du sang 9
+  "9791032710357", // Les liens du sang 10
+  "9791032712122", // Les liens du sang 12
+  "9791032713242", // Les liens du sang 13
+  "9791032716830", // Les liens du sang 16
+  "9791032710388", // Les mémoires de Vanitas 10
+  "9791032708088", // Lost Children 7
+  "9791032710999", // Lost Children 8
+  "9791032711422", // Lost Children 9
+  "9791032712832", // Lost Children 10
+  "9791032711866", // Lost Lad London 1
+  "9791032713068", // Lost Lad London 2
+  "9791032713273", // Lost Lad London 3
+  "9782372876490", // Minuscule 10
+  "9782372877091", // Minuscule 11
+  "9782372877923", // Minuscule 12
+  "9782372879019", // Minuscule 13
+  "9791032708309", // My Hero Academia - Heroes Rising 1
+  "9791032710821", // My Hero Academia - Smash 1
+  "9791032711781", // My Hero Academia - Smash 3
+  "9791032712085", // My Hero Academia - Smash 4
+  "9791032713082", // My Hero Academia - Smash 5
+  "9791032707685", // My Hero Academia - Team Up Mission 2
+  "9791032710395", // My Hero Academia - Team Up Mission 3
+  "9791032713174", // My Hero Academia - Team Up Mission 4
+  "9791032706725", // ReLIFE 15
+  "9791032712870", // Soloist in a cage 1
+  "9791032713181", // Soloist in a cage 2
+  "9791032711279", // Sweet Home 1
+  "9791032711576", // Sweet Home 2
+  "9791032711699", // Sweet Home 3
+  "9791032711903", // Sweet Home 4
+  "9791032712061", // Sweet Home 5
+  "9791032717431", // Sweet Home 9
+  "9791032707616", // The Killer Inside 5
+  "9791032708187", // The Killer Inside 6
+  "9791032710159", // The Killer Inside 7
+  "9791032710968", // The Killer Inside 8
+  "9791032711309", // The Killer Inside 9
+  "9791032711712", // The Killer Inside 10
+  "9791032712054", // The Killer Inside 11
+  "9791032706589", // Tsugumi project 4
+  "9791032712603", // Tsugumi project 5
+  "9791032713150", // Tsugumi project 6
+  "9791032708071", // Valkyrie Apocalypse 8
+  "9791032710142", // Valkyrie Apocalypse 9
+  "9791032710890", // Valkyrie Apocalypse 10
+  "9791032711187", // Valkyrie Apocalypse 11
+  "9791032711354", // Valkyrie Apocalypse 12
+  "9791032711972", // Valkyrie Apocalypse 13
+  "9791032712481", // Valkyrie Apocalypse 14
+  "9791032713266", // Valkyrie Apocalypse 16
+  "9791032713594", // Valkyrie Apocalypse 17
+  "9791032716564", // Valkyrie Apocalypse 21
+  "9791032708019", // Vigilante - My Hero Academia Illegals 11
+  "9791032710128", // Vigilante - My Hero Academia Illegals 12
+  "9791032711095", // Vigilante - My Hero Academia Illegals 13
+  "9791032711873", // Vigilante - My Hero Academia Illegals 14
+  "9791032713532", // Vigilante - My Hero Academia Illegals 15
+]);
+
+/** Tirages promotionnels, avec un autocollant de prix ou l'image d'un supplément. On montre la couverture du tirage normal. */
+export const PROMO_COVERS: ReadonlySet<string> = new Set([
+  "9782344041420", "9782344041437", "9782344041444", // Bleach 1 à 3
+  "9791042014209", "9791042014216", // Magi 1 et 2
+  "9782818985946", // The Rising of the Shield Hero 1
+  "9782351422014", // Fullmetal Alchemist 12, vendu avec le supplément « Gags en 4 cases »
 ]);

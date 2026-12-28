@@ -18,7 +18,7 @@ import { DateForm } from "./date-form";
 import { LendForm } from "./lend-form";
 import { Versions } from "./versions";
 
-type Isbn = { isbn13: string; published_year: number | null; listed_on: string | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null; summary: string | null; cover_hash: string | null };
+type Isbn = { isbn13: string; published_year: number | null; listed_on: string | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null; summary: string | null; cover_hash: string | null; cover_id: number | null };
 type Volume = {
   id: number; number: number | null; label: string | null; volume_isbn: Isbn[];
   variant: (Version & { variant_wish?: object[] })[];
@@ -38,7 +38,7 @@ type Props = { params: Promise<{ id: string }> };
 const loadVolume = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
+  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash, cover_id), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, v: data as unknown as Volume };
@@ -244,7 +244,7 @@ export default async function VolumePage({ params }: Props) {
             <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
               {facts.map(([term, value]) => <div key={term} className="min-w-0"><dt className="text-sm text-soft">{term}</dt><dd className="font-bold break-words">{value}</dd></div>)}
             </dl>
-            <p className="mt-4 text-sm text-soft">{isbn && HOSTED_COVERS.has(isbn) ? "Couverture de l'éditeur. Informations" : "Couverture et informations"} : Bibliothèque nationale de France{isbn && fact("cover_hash") ? <> et <a className="underline" href={`https://inventaire.io/entity/isbn:${isbn}`}>Inventaire</a></> : null}.</p>
+            <p className="mt-4 text-sm text-soft">{isbn && HOSTED_COVERS.has(isbn) ? "Couverture de l'éditeur. Informations" : "Couverture et informations"} : Bibliothèque nationale de France{isbn && fact("cover_hash") ? <> et <a className="underline" href={`https://inventaire.io/entity/isbn:${isbn}`}>Inventaire</a></> : isbn && fact("cover_id") ? <> et <a className="underline" href={`https://openlibrary.org/isbn/${isbn}`}>Open Library</a></> : null}.</p>
           </section>
 
           {owned && (
