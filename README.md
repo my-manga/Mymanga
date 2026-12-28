@@ -49,7 +49,8 @@ La BnF a souvent quelques tomes de retard sur les séries en cours. Corrige alor
 La fonction Supabase `catalogue` cherche chaque jour à la BnF les prochains tomes des séries qui paraissent encore, puis complète les fiches (auteurs, pages, format, âge conseillé). Dans le doute, elle n'ajoute rien. Elle n'ajoute que des tomes : une nouvelle série passe toujours par `candidats.csv`.
 
 - Règles : `scripts/releases-lib.ts` et `scripts/covers-lib.ts`. Les couvertures absentes de la BnF viennent d'[Inventaire](https://wiki.inventaire.io/wiki/API) : on garde l'adresse de l'image et un lien vers eux, et le CDN évite de les solliciter à chaque visite. Après un changement, `npm run function` refait `supabase/functions/catalogue/index.js`, à déployer avec `deno.json`, sans vérification de jeton : la fonction n'accepte aucune donnée et la base limite chaque série à une recherche par 20 heures.
-- Image introuvable à la BnF et chez Inventaire : la déposer dans `public/couvertures/<isbn>.webp` et ajouter l'ISBN à `src/lib/hosted-covers.ts`.
+- Troisième source : [Open Library](https://openlibrary.org/dev/docs/api/covers), par le numéro `volume_isbn.cover_id`, rempli à la main après vérification (une même image sert parfois à toute une série).
+- Image introuvable ou fausse partout : la déposer dans `public/couvertures/<isbn>.webp` et ajouter l'ISBN à `src/lib/hosted-covers.ts`. Un tirage à autocollant de prix va dans `PROMO_COVERS`, au même endroit.
 - Horaire : `supabase/planification.sql`, à exécuter une fois dans l'éditeur SQL du projet.
 - Suivi : les journaux de la fonction donnent le nombre de tomes ajoutés à chaque passage.
 
