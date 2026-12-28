@@ -181,7 +181,8 @@ export default async function EditionPage({ params, searchParams }: Props) {
           </ul>
         </section>
         <Chapters groups={ahead}>
-          <p className="max-w-prose">Ceux des tomes parus sont sur la fiche de chaque tome. <KoboLink query={`${ahead[0]?.kobo} Chapitre`}>Voir tous les chapitres sur Kobo</KoboLink></p>
+          <p className="max-w-prose">Ceux des tomes parus sont sur la fiche de chaque tome.</p>
+          <KoboLink query={`${ahead[0]?.kobo} Chapitre`}>Voir tous les chapitres sur Kobo</KoboLink>
         </Chapters>
         {variants.length > 0 && (
           <section>
