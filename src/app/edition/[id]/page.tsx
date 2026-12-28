@@ -3,9 +3,11 @@ import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addNextVolume, followEdition, toggleNotify, toggleRead, toggleSeriesWish, toggleVolume, unfollowEdition } from "@/app/actions";
+import { Chapters, KoboLink } from "@/components/chapters";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Shelf } from "@/components/shelf";
+import { chaptersAhead } from "@/lib/chapters";
 import { loadCards } from "@/lib/cards";
 import { describeExpected, describeQcDate, todayInQuebec } from "@/lib/dates";
 import { span, statusLabel } from "@/lib/series";
@@ -72,6 +74,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
   const wanted = list.filter((v) => !v.owned && !v.qc?.upcoming);
   const wished = wanted.length > 0 && wanted.every((v) => v.wished);
   const next = Math.floor(Math.max(0, ...rows.map((v) => Number(v.number)))) + 1;
+  const ahead = chaptersAhead(e.series.title, e.name, next - 1);
   const numbered = list.filter((v) => v.number !== null);
   const mine = numbered.filter((v) => v.owned);
   const front = (mine.length ? mine : numbered.length ? numbered : list).slice(-3).reverse();
@@ -177,6 +180,9 @@ export default async function EditionPage({ params, searchParams }: Props) {
             })}
           </ul>
         </section>
+        <Chapters groups={ahead}>
+          <p className="max-w-prose">Ceux des tomes parus sont sur la fiche de chaque tome. <KoboLink query={`${ahead[0]?.kobo} Chapitre`}>Voir tous les chapitres sur Kobo</KoboLink></p>
+        </Chapters>
         {variants.length > 0 && (
           <section>
             <h2 className="subtitle">Collectors et jaquettes alternatives</h2>
