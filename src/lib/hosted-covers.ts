@@ -11,6 +11,7 @@ export const HOSTED_COVERS: ReadonlySet<string> = new Set([
   "9782505066132", // Black Butler 22
   "9782505067771", // Black Butler 23
   "9782505068907", // Black Butler 24
+  "9782820343987", // Black Clover 33
   "9782344000717", // Bleach 60
   "9782351420171", // Fullmetal Alchemist 1
   "9791032711194", // Jujutsu Kaisen 14
