@@ -72,7 +72,9 @@ Les tomes manquants renvoient à leslibraires.ca par ISBN. Pour toucher la redev
 
 Amazon.ca est le deuxième choix, avec l'identifiant de suivi dans `AMAZON_ASSOCIATE_TAG`. Amazon [interdit ses liens affiliés dans les courriels](https://associates.amazon.ca/help/node/topic/GQ5CMSPVXBXSFDFV) : les alertes ne contiennent donc que leslibraires.ca et le lien vers la fiche.
 
-Leurs conditions d'utilisation interdisent l'accès automatisé et l'extraction de données : ne lis pas leurs prix ou leurs dates par script sans entente écrite.
+Les chapitres numériques renvoient à Kobo. Ils sont inscrits à la main dans `src/lib/chapters.ts`, rangés par tome, avec des bornes vérifiées seulement. Pour la redevance : mets dans `KOBO_AFFILIATE_LINK` le début d'un lien généré par Rakuten Advertising, jusqu'à `murl=` compris.
+
+Les conditions d'utilisation de leslibraires.ca et d'Amazon interdisent l'accès automatisé et l'extraction de données : ne lis pas leurs prix ou leurs dates par script sans entente écrite.
 
 ## Scanner
 La caméra exige HTTPS, sauf sur `localhost`. Un ISBN inconnu s'associe une fois à un tome, pour ce compte seulement. La table `isbn_miss` compte les codes inconnus : ce sont les premiers à ajouter au catalogue.

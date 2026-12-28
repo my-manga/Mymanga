@@ -4,10 +4,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { followEdition, giveBack, rateVolume, toggleRead, toggleVolume, toggleWish } from "@/app/actions";
 import { Buy, BuyByTitle, Disclosure, DISTRIBUTOR } from "@/components/buy";
+import { Chapters, KoboLink } from "@/components/chapters";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Offer } from "@/components/offer";
 import { Shelf } from "@/components/shelf";
+import { chaptersOf } from "@/lib/chapters";
 import { HOSTED_COVERS } from "@/lib/hosted-covers";
 import { describeQcDate, formatDay, monthOf, todayInQuebec } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
@@ -91,6 +93,8 @@ export default async function VolumePage({ params }: Props) {
   const mine = series.filter((s) => s.owned).length;
   const lastYear = Math.max(0, ...series.flatMap((s) => s.volume_isbn.map((i) => i.published_year ?? 0)));
   const count = `${series.length} tome${series.length > 1 ? "s" : ""}`;
+
+  const chapters = chaptersOf(edition.series.title, edition.name, v.number === null ? null : Number(v.number));
 
   const summary = fact("summary") as string | null;
   const wished = !!v.wish?.length;
@@ -211,6 +215,10 @@ export default async function VolumePage({ params }: Props) {
               ))}</ul>
             )}
           </section>
+
+          {chapters && <Chapters groups={[chapters]}>
+            <KoboLink query={`${chapters.kobo} Tome ${v.number}`}>Ou le tome {v.number} complet en numérique</KoboLink>
+          </Chapters>}
 
           <Versions volume={{ id: v.id, edition: edition.id, title: edition.series.title, number: v.number, isbn }} versions={v.variant} copies={copies} wished={v.variant.filter((x) => x.variant_wish?.length).map((x) => x.id)} visitor={!userId} />
 
