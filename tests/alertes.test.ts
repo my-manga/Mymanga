@@ -58,6 +58,7 @@ describe("alertes", () => {
     await rows(`insert into alert_seen (user_id, seen_at) values ('${ALICE}', now() + interval '1 second')`);
     expect((await alerts()).every((a) => a[2] === false)).toBe(true);
     await rows(`update alert_seen set seen_at = now() - interval '1 hour'`);
+    expect((await alerts()).find((a) => a[0] === 5)).toEqual([5, "paru", true]); // ajouté après ma dernière visite
     await t.as("postgres");
     await rows("update release_date set observed_at = now(), released_on = released_on"); // la relecture du robot
     await t.as("authenticated", ALICE);
