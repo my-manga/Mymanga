@@ -10,7 +10,7 @@ import { NextForm } from "./next-form";
 
 const TITLE = "Sorties manga au Québec, mois par mois";
 const DESCRIPTION = "Les prochains mangas en français attendus au Québec : date, prix et liens pour les acheter dans une librairie d'ici.";
-export const metadata: Metadata = { title: TITLE, description: DESCRIPTION, alternates: { canonical: "/a-venir" }, openGraph: { title: TITLE, description: DESCRIPTION } };
+export const metadata: Metadata = { title: TITLE, description: DESCRIPTION, alternates: { canonical: "/a-venir" }, openGraph: { siteName: "MyManga", locale: "fr_CA", type: "website", title: TITLE, description: DESCRIPTION, images: { url: "/opengraph-image", width: 1200, height: 630 } } };
 
 type Coming = { volume_id: number; title: string; edition_name: string; number: number | null; label: string | null; qc_date: string; qc_date_status: QcDateStatus; isbn13: string | null; owned: boolean; followed: boolean };
 type Release = { volume_id: number; variant_id: number | null; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; variant_name: string | null; isbn13: string | null; released_on: string; precision: "day" | "month"; date_from: string; price_cents: number | null; price_from: string | null };
