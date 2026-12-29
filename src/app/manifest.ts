@@ -12,7 +12,6 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icones/512.png", sizes: "512x512", type: "image/png" },
       // Android découpe celle-ci en rond ou en carré arrondi.
       { src: "/icones/decoupe.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
     ],
     shortcuts: [
       shortcut("Scanner", "/scan", "scanner"), shortcut("Ma collection", "/collection", "collection"),

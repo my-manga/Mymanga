@@ -44,3 +44,10 @@ next-env.d.ts
 # données personnelles à importer (le dépôt est public)
 /import/
 /sauvegarde.log
+
+# application Android : bâtisse et clé de signature
+/android/.gradle/
+/android/**/build/
+/android/local.properties
+*.jks
+*.keystore
