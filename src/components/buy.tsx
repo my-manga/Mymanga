@@ -1,8 +1,8 @@
 import { formatPrice } from "@/components/offer";
 import { affiliateId, AMAZON_DISCLOSURE, amazonTag, DISCLOSURE, shops, titleSearch, type Shop } from "@/lib/buy";
 
-/** Donne le prix au Québec, mais ne vend pas au public. */
-export const DISTRIBUTOR = "Interforum Canada";
+/** Prix relevés ailleurs que là où on envoie acheter : on nomme toujours la provenance. Même ordre que la vue best_price. */
+export const PRICE_SOURCES = ["leslibraires.ca", "Interforum Canada", "Archambault", "Librairie du Portage"];
 
 const link = "inline-flex min-h-11 items-center font-bold underline underline-offset-4";
 
@@ -21,7 +21,7 @@ export function ShopLinks({ links, primary = false }: { links: Shop[]; primary?:
 
 export const Buy = ({ isbn, primary, cents, from }: { isbn: string; primary?: boolean; cents?: number | null; from?: string | null }) => (
   <>
-    {cents && <p><strong>{formatPrice(cents)}</strong> {from === DISTRIBUTOR ? `au Québec avant taxes, selon ${DISTRIBUTOR}` : "sur leslibraires.ca, avant taxes"}</p>}
+    {cents && <p><strong>{formatPrice(cents)}</strong> {from && from !== PRICE_SOURCES[0] ? `au Québec avant taxes, selon ${from}` : "sur leslibraires.ca, avant taxes"}</p>}
     <ShopLinks links={shops(isbn)} primary={primary} />
   </>
 );

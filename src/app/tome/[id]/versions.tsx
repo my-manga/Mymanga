@@ -1,6 +1,7 @@
 import { addVersion, removeCopy, toggleVersionWish, withdrawVersion } from "@/app/actions";
 import { Buy } from "@/components/buy";
 import { Cover } from "@/components/cover";
+import { describeQcDate, isRecent } from "@/lib/dates";
 import { STANDARD, type Version } from "@/lib/versions";
 import { VersionForm } from "./version-form";
 
@@ -45,6 +46,7 @@ export function Versions({ volume, versions, copies, wished, visitor }: Props) {
                 </h3>
                 {v?.contents && <p className="break-words">{v.contents}</p>}
                 <p className="text-soft">{[v?.published_year, isbn ? `ISBN ${isbn}` : v && "même ISBN que la standard, ou inconnu", v?.list_price_eur && `${euros.format(v.list_price_eur)} en France`].filter(Boolean).join(", ")}</p>
+                {v?.qc_date && <p>Au Québec : {describeQcDate(v.qc_date, v.qc_precision === "month" ? "month" : "confirmed")}, selon {v.qc_from}</p>}
                 {v?.proposed_by && <p className="text-soft">Ta proposition. Personne d&apos;autre ne la voit avant qu&apos;on l&apos;ait vérifiée.</p>}
                 {!visitor && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                   {mine.length > 0 ? (
@@ -60,7 +62,7 @@ export function Versions({ volume, versions, copies, wished, visitor }: Props) {
                   )}
                   {v?.proposed_by && <form action={withdrawVersion}>{fields}<button className={link}>Effacer ma proposition{label}</button></form>}
                 </div>}
-                {v?.isbn13 && !mine.length && <Buy isbn={v.isbn13} />}
+                {v?.isbn13 && !mine.length && <Buy isbn={v.isbn13} cents={isRecent(v.qc_checked_at) ? v.qc_price_cents : null} from={v.qc_from} />}
               </div>
             </li>
           );
