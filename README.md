@@ -87,6 +87,16 @@ Un utilisateur peut ajouter le tome qui suit le dernier (trois par série et 40 
 ## Hors ligne
 `public/sw.js` garde une copie de la collection et de la liste d'achats, en lecture seule. Elle est mise à jour à chaque visite et effacée à la déconnexion. Elle ne marche qu'en HTTPS ou sur `localhost`.
 
+## Application Android
+
+`android/` bâtit un fichier installable qui ouvre le site en plein écran (Trusted Web Activity). Le site change, l'application suit sans nouveau fichier.
+
+```
+MYMANGA_CLE=chemin/mymanga.jks MYMANGA_CLE_MDP=… gradle -p android assembleRelease
+```
+
+Copier ensuite `app-release.apk` vers `public/mymanga.apk`. La clé reste hors du dépôt : une autre clé obligerait à désinstaller, puis à changer l'empreinte dans `public/.well-known/assetlinks.json`.
+
 ## Vérifier
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build

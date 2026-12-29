@@ -1,0 +1,42 @@
+plugins { id 'com.android.application' version '8.13.0' }
+
+// L'application ouvre le site : une mise à jour du site n'exige pas de nouveau fichier.
+def site = 'mymanga-qc.vercel.app'
+
+android {
+    namespace 'ca.mymanga.app'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        applicationId 'ca.mymanga.app' // définitif : le changer obligerait à réinstaller
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+        manifestPlaceholders = [site: site]
+        resValue 'string', 'ouverture', "https://${site}/collection"
+        resValue 'string', 'lien_site', """[{\\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"https://${site}\\"}}]"""
+    }
+    // La clé reste hors du dépôt. Sans elle, le fichier bâti n'est pas signé.
+    signingConfigs {
+        release {
+            if (System.getenv('MYMANGA_CLE')) {
+                storeFile file(System.getenv('MYMANGA_CLE'))
+                storePassword System.getenv('MYMANGA_CLE_MDP')
+                keyAlias 'mymanga'
+                keyPassword System.getenv('MYMANGA_CLE_MDP')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (System.getenv('MYMANGA_CLE')) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

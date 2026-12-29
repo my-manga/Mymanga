@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "ca.mymanga.app",
+    "sha256_cert_fingerprints": ["5E:E8:01:1B:DE:9C:16:01:05:99:52:7B:79:AF:F9:FD:0C:AD:73:99:4B:99:D9:7A:49:43:03:F1:10:D6:EE:8C"]
+  }
+}]

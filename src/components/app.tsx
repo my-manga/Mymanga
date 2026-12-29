@@ -41,7 +41,12 @@ const Share = () => <svg aria-hidden viewBox="0 0 24 24" className="ml-1 inline 
 
 const STEPS: Record<Phone, { name: string; steps: React.ReactNode[] }> = {
   iphone: { name: "iPhone et iPad", steps: ["Ouvre cette page dans Safari.", <>Touche Partager<Share />. S&apos;il n&apos;est pas visible, il est derrière les trois points.</>, "Choisis « Sur l'écran d'accueil », puis « Ajouter ».", "Ouvre MyManga par son icône et connecte-toi avec le code reçu par courriel."] },
-  android: { name: "Android", steps: ["Ouvre cette page dans Chrome.", "Touche les trois points, en haut à droite.", "Choisis « Installer l'application » ou « Ajouter à l'écran d'accueil »."] },
+  android: { name: "Android", steps: [
+    <a key="apk" className="button" href="/mymanga.apk" download>Télécharger l&apos;application</a>,
+    "Ouvre le fichier mymanga.apk, dans tes téléchargements.",
+    "Android demande la permission d'installer depuis ton navigateur. Accepte, reviens en arrière, puis touche « Installer ».",
+    <><strong>Android refuse?</strong> Dans Chrome, touche les trois points, puis « Installer l&apos;application » ou « Ajouter à l&apos;écran d&apos;accueil ». C&apos;est presque pareil.</>,
+  ] },
   ordi: { name: "Ordinateur", steps: ["Ouvre cette page dans Chrome ou Edge.", "Clique sur l'icône d'installation, à droite dans la barre d'adresse."] },
 };
 
@@ -54,7 +59,7 @@ export function InstallGuide() {
   ))}</ol>;
   return (
     <div className={phone === "inconnu" ? "invisible" : "space-y-6"}>
-      <InstallButton />
+      {mine !== "android" && <InstallButton />}
       <section className="rounded-2xl bg-sheet p-5"><h2 className="subtitle">Sur {mine === "ordi" ? "ton ordinateur" : mine === "iphone" ? "ton iPhone" : "ton Android"}</h2>{guide(mine)}</section>
       {(Object.keys(STEPS) as Phone[]).filter((k) => k !== mine).map((k) => (
         <details key={k}><summary className="min-h-11 cursor-pointer py-2.5 font-bold marker:text-next">{STEPS[k].name}</summary>{guide(k)}</details>
