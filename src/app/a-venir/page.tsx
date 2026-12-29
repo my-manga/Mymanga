@@ -3,13 +3,17 @@ import Link from "next/link";
 import { Buy, Disclosure } from "@/components/buy";
 import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
-import { describeExpected, describeQcDate, type QcDateStatus } from "@/lib/dates";
-import { requireUser } from "@/lib/supabase/server";
+import { ShareLink } from "@/components/share-link";
+import { describeExpected, describeQcDate, monthOf, type QcDateStatus } from "@/lib/dates";
+import { viewer } from "@/lib/supabase/server";
 import { NextForm } from "./next-form";
 
-export const metadata: Metadata = { title: "À venir" };
+const TITLE = "Sorties manga au Québec, mois par mois";
+const DESCRIPTION = "Les prochains mangas en français attendus au Québec : date, prix et liens pour les acheter dans une librairie d'ici.";
+export const metadata: Metadata = { title: TITLE, description: DESCRIPTION, alternates: { canonical: "/a-venir" }, openGraph: { title: TITLE, description: DESCRIPTION } };
 
 type Coming = { volume_id: number; title: string; edition_name: string; number: number | null; label: string | null; qc_date: string; qc_date_status: QcDateStatus; isbn13: string | null; owned: boolean; followed: boolean };
+type Release = { volume_id: number; variant_id: number | null; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; variant_name: string | null; isbn13: string | null; released_on: string; precision: "day" | "month"; date_from: string; price_cents: number | null; price_from: string | null };
 type Next = { edition_id: number; title: string; edition_name: string; last_volume: number; number: number; expected_on: string | null };
 
 function Dated({ items }: { items: Coming[] }) {
@@ -30,33 +34,68 @@ function Dated({ items }: { items: Coming[] }) {
   );
 }
 
+function Releases({ items }: { items: Release[] }) {
+  return (
+    <ul className="rows">
+      {items.map((r) => (
+        <li key={`${r.volume_id}-${r.variant_id}`} className="row">
+          <Cover volume={r.volume_id} title={r.title} number={r.number} />
+          <div className="min-w-0">
+            <p><strong className="text-next">{describeQcDate(r.released_on, r.precision === "day" ? "confirmed" : "month")}</strong> <span className="text-soft">{r.date_from === "Communauté" ? "selon deux lecteurs" : `selon ${r.date_from}`}</span></p>
+            <h3 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/tome/${r.volume_id}`}>{r.title}, {r.label ?? `tome ${r.number}`}</Link></h3>
+            {r.edition_name !== "Simple" && <p className="text-soft">Édition {r.edition_name}</p>}
+            {r.variant_name && <p className="text-soft">{r.variant_name}</p>}
+            {r.isbn13 && <Buy isbn={r.isbn13} cents={r.price_cents} from={r.price_from} />}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const NOTHING = { data: [], error: null };
+
 export default async function ComingPage() {
-  const { supabase } = await requireUser();
-  const [coming, next] = await Promise.all([
-    supabase.from("coming_volumes").select("*").order("qc_date").order("title").order("volume_id").limit(300),
-    supabase.from("my_next").select("*").order("expected_on", { nullsFirst: false }).order("title").order("edition_id").limit(200),
+  const { supabase, userId } = await viewer();
+  const [releases, coming, next, follows] = await Promise.all([
+    supabase.from("qc_releases").select("*").order("released_on").order("title").order("number").order("variant_id", { nullsFirst: true }).limit(500),
+    // Les estimations et les dates personnelles restent derrière un compte.
+    userId ? supabase.from("coming_volumes").select("*").order("qc_date").order("title").order("volume_id").limit(300) : NOTHING,
+    userId ? supabase.from("my_next").select("*").order("expected_on", { nullsFirst: false }).order("title").order("edition_id").limit(200) : NOTHING,
+    userId ? supabase.from("follow").select("edition_id") : NOTHING,
   ]);
-  const error = coming.error ?? next.error;
+  const error = releases.error ?? coming.error ?? next.error ?? follows.error;
   if (error) throw error;
-  const all = coming.data as Coming[];
-  const mine = all.filter((v) => v.followed);
-  const others = all.filter((v) => !v.followed);
+  const followed = new Set((follows.data as { edition_id: number }[]).map((f) => f.edition_id));
+  const mine = (coming.data as Coming[]).filter((v) => v.followed || v.qc_date_status === "mine");
+  const shown = new Set(mine.map((v) => v.volume_id));
+  const all = releases.data as Release[];
+  const special = all.filter((r) => r.variant_id && followed.has(r.edition_id));
+  const months = [...Map.groupBy(all.filter((r) => !followed.has(r.edition_id) && !shown.has(r.volume_id)), (r) => monthOf(r.released_on))];
   const waiting = next.data as Next[];
 
   return (
     <>
-      <Header />
+      <Header guest={!userId} />
       <main id="contenu" className="mx-auto max-w-3xl space-y-10 px-4 pb-16">
         <div>
-          <h1 className="title">À venir au Québec</h1>
-          <p className="mt-1 text-soft">Les dates affichées en librairie sont les plus sûres. Quand tu en vois une, note-la ici. Si deux personnes notent la même, tout le monde la voit.</p>
-          <a className="button mt-4" href="https://www.leslibraires.ca/a-paraitre/" target="_blank" rel="noopener">Voir les dates sur leslibraires.ca</a>
-          {all.some((v) => v.isbn13) && <Disclosure />}
+          <h1 className="title">Sorties au Québec</h1>
+          <p className="mt-1 text-soft">Les dates viennent des librairies et du distributeur d&apos;ici. Souvent, seul le mois est annoncé, et il peut encore changer.</p>
+          {userId && <p className="mt-2 text-soft">Tu vois une date en librairie? Note-la ici. Si deux personnes notent la même, tout le monde la voit.</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <ShareLink path="/a-venir" title={TITLE} open={false} />
+            {userId ? <a className="button-quiet self-start" href="https://www.leslibraires.ca/a-paraitre/" target="_blank" rel="noopener">Voir les dates sur leslibraires.ca</a>
+              : <Link className="button-quiet self-start" href="/connexion">Suivre mes séries</Link>}
+          </div>
+          {all.length > 0 && <Disclosure />}
         </div>
-        <section>
-          <h2 className="subtitle">Dans tes séries</h2>
-          {mine.length > 0 ? <Dated items={mine} /> : <p className="mt-2">Aucune date notée pour l&apos;instant.</p>}
-        </section>
+        {userId && (
+          <section>
+            <h2 className="subtitle">Dans tes séries</h2>
+            {mine.length > 0 ? <Dated items={mine} /> : <p className="mt-2">Aucune date connue pour l&apos;instant.</p>}
+            {special.length > 0 && <><h3 className="mt-6 font-bold">Leurs éditions spéciales</h3><Releases items={special} /></>}
+          </section>
+        )}
         {waiting.length > 0 && (
           <section>
             <h2 className="subtitle">Prochains tomes sans date</h2>
@@ -76,7 +115,14 @@ export default async function ComingPage() {
             </ul>
           </section>
         )}
-        {others.length > 0 && <section><h2 className="subtitle">Dans les autres séries</h2><Dated items={others} /></section>}
+        {userId && months.length > 0 && <p className="text-soft">Dans les autres séries, mois par mois :</p>}
+        {months.map(([month, items]) => (
+          <section key={month}>
+            <h2 className="subtitle">{month}</h2>
+            <Releases items={items} />
+          </section>
+        ))}
+        {all.length === 0 && <p>Aucune sortie annoncée pour l&apos;instant.</p>}
       </main>
     </>
   );
