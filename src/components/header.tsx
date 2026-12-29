@@ -13,7 +13,7 @@ const TABS = [
   ["/catalogue", "Catalogue", "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3 20.5 20.5"],
 ] as const;
 /** Ce qu'un visiteur peut ouvrir sans compte. */
-const PUBLIC = new Set<string>(["/nouveautes", "/catalogue"]);
+const PUBLIC = new Set<string>(["/nouveautes", "/a-venir", "/catalogue"]);
 const ACCOUNT = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6";
 
 /** Barre au pouce en bas sur téléphone, menu en haut ailleurs. */
