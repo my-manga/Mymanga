@@ -15,3 +15,6 @@ it("chaque icône annoncée existe à la bonne taille", () => {
     expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(sizes);
   }
 });
+it("l'application déclare l'écran sans lequel elle plante à l'ouverture", () => {
+  expect(read("android/app/src/main/AndroidManifest.xml")).toContain("trusted.ManageDataLauncherActivity");
+});
