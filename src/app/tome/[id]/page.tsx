@@ -3,7 +3,7 @@ import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { followEdition, giveBack, rateVolume, toggleRead, toggleVolume, toggleWish } from "@/app/actions";
-import { Buy, BuyByTitle, Disclosure, DISTRIBUTOR } from "@/components/buy";
+import { Buy, BuyByTitle, Disclosure, PRICE_SOURCES } from "@/components/buy";
 import { Chapters, KoboLink } from "@/components/chapters";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
@@ -40,7 +40,7 @@ type Props = { params: Promise<{ id: string }> };
 const loadVolume = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash, cover_id), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
+  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by, qc_date, qc_precision, qc_price_cents, qc_from, qc_checked_at${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash, cover_id), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, v: data as unknown as Volume };
@@ -84,8 +84,8 @@ export default async function VolumePage({ params }: Props) {
   const fact = <K extends keyof Isbn>(key: K) => book.find((i) => i[key] !== null)?.[key] ?? null;
   // Ces deux marchands ont leurs propres boutons : ici, seulement les prix relevés ailleurs.
   const priceFrom = (name: string) => v.offer.find((o) => o.retailer.name === name && o.price_cents && Date.parse(todayInQuebec()) - Date.parse(o.checked_at) < 60 * 86_400_000);
-  const local = priceFrom("leslibraires.ca") ?? priceFrom(DISTRIBUTOR);
-  const offers = v.offer.filter((o) => !/^(leslibraires|amazon|interforum)/i.test(o.retailer.name)).toSorted((a, b) => (a.price_cents ?? Infinity) - (b.price_cents ?? Infinity));
+  const local = PRICE_SOURCES.map(priceFrom).find(Boolean);
+  const offers = v.offer.filter((o) => !/^amazon/i.test(o.retailer.name) && !PRICE_SOURCES.includes(o.retailer.name)).toSorted((a, b) => (a.price_cents ?? Infinity) - (b.price_cents ?? Infinity));
 
   const series = (all.data as unknown as Sibling[]).map((s) => ({ ...s, owned: !!s.copy?.length }));
   const { previous, next, ribbon } = neighbours(series, v.id);

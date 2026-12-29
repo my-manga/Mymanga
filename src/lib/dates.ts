@@ -32,3 +32,6 @@ export const monthOf = (day: string) => {
   const name = new Date(`${day}T12:00:00Z`).toLocaleDateString("fr-CA", { month: "long", year: "numeric", timeZone: "UTC" });
   return name[0]!.toUpperCase() + name.slice(1);
 };
+
+/** Un prix relevé il y a plus de 60 jours n'est plus montré. */
+export const isRecent = (at?: string | null, now = Date.now()) => !!at && now - Date.parse(at) < 60 * 86_400_000;

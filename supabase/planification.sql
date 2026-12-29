@@ -8,3 +8,6 @@ select cron.schedule('catalogue-menage', '17 9 * * 0', $$ delete from cron.job_r
 -- Notifications sur les appareils. La base ne donne rien à envoyer la nuit.
 select cron.schedule('notifications', '23 * * * *',
   $$ select net.http_post(url := 'https://bjfnvtikjaxcnntfbjfc.supabase.co/functions/v1/notifications', body := '{}'::jsonb, timeout_milliseconds := 60000) $$);
+-- Dates et prix de deux librairies du Québec, le lundi de 5 h à 17 h environ, deux ISBN à la fois.
+select cron.schedule('librairies', '*/5 10-21 * * 1',
+  $$ select net.http_post(url := 'https://bjfnvtikjaxcnntfbjfc.supabase.co/functions/v1/librairies', body := '{}'::jsonb, timeout_milliseconds := 60000) $$);

@@ -59,6 +59,8 @@ La fonction Supabase `catalogue` cherche chaque jour à la BnF les prochains tom
 
 Sans fichier, les dates et les prix du Québec viennent des listes publiques d'Interforum Canada, distributeur de Kurokawa, Ki-oon et Kbooks entre autres (`scripts/interforum-lib.ts`). La fonction `catalogue` lit une page aux deux heures, jamais plus, et ne garde que l'ISBN, la date et le prix. Leur API est fermée : on ne l'utilise pas. Prologue interdit la rediffusion sans autorisation et Hachette Canada ne publie qu'une sélection : ces deux sources sont exclues.
 
+Archambault donne le mois de sortie et la Librairie du Portage, un jour (`scripts/shops-lib.ts`). Ce jour est parfois celui d'une sortie reportée : on le garde seulement s'il est passé et si Archambault donne le même mois. La fonction `librairies` les cherche par ISBN le lundi, deux à la fois : les tomes récents sans date sûre, et ceux déjà datés par ces librairies jusqu'à 120 jours après la sortie. On ne garde que l'ISBN, la date et le prix. Au premier refus (401, 403, 429), le site entre dans `shop_stopped` et n'est plus lu; supprimer la ligne pour reprendre. Après un changement : `npm run function:librairies`, puis déployer `index.js` avec `deno.json`, sans vérification de jeton.
+
 ## Compléter les ISBN
 ```bash
 npm run isbn -- --dry-run
