@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ForgetOffline } from "@/components/offline";
 import { Cover } from "@/components/cover";
+import { AFTER_LOGIN, parseAfter } from "@/lib/after-login";
 import { createClient } from "@/lib/supabase/server";
 import { LinkSession } from "./link-session";
 import { LoginForm } from "./login-form";
@@ -13,6 +15,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data) redirect("/collection");
+  const after = (await cookies()).get(AFTER_LOGIN)?.value;
   return (
     <main id="contenu" className="mx-auto flex min-h-[80dvh] max-w-xl flex-col justify-center gap-8 px-4 py-10">
       <p className="font-display text-2xl font-extrabold tracking-tight">My<span className="ml-px rounded-sm bg-next px-1 text-paper">Manga</span></p>
@@ -22,6 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div>
         <h1 className="title leading-tight">Vois d&apos;un coup d&apos;œil les tomes qui te manquent</h1>
         <p className="mt-3 text-lg">Entre ton courriel. On t&apos;envoie un courriel de connexion, sans mot de passe à retenir.</p>
+        {after && <p className="mt-3 font-bold">{parseAfter(after).follow ? "La série que tu as choisie sera suivie dès que tu seras connecté." : "Tu reviendras à ton tome dès que tu seras connecté."}</p>}
       </div>
       <LinkSession expired={(await searchParams).lien === "expire"} />
       <ForgetOffline />

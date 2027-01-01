@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { AFTER_LOGIN, resumeAfterLogin } from "@/lib/after-login";
 import { todayInQuebec } from "@/lib/dates";
 import { toIsbn13 } from "@/lib/isbn";
 import { inRanges, parseRanges } from "@/lib/ranges";
 import { siteUrl } from "@/lib/site";
-import { createClient, createLinkClient, requireUser } from "@/lib/supabase/server";
+import { createClient, createLinkClient, requireUser, viewer } from "@/lib/supabase/server";
 import { isKind, KINDS } from "@/lib/versions";
 
 export type FormState = { error?: string; message?: string; email?: string; ranges?: string };
@@ -16,6 +18,19 @@ const idOf = (form: FormData, name: string) => {
   if (!Number.isSafeInteger(id) || id <= 0) throw new Error(`${name} invalide`);
   return id;
 };
+
+/** Retient ce que le visiteur voulait, puis l'envoie se connecter. */
+async function loginFirst(after: string): Promise<never> {
+  (await cookies()).set(AFTER_LOGIN, after, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 3600, path: "/" });
+  redirect("/connexion");
+}
+
+async function resume(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const store = await cookies();
+  const after = store.get(AFTER_LOGIN)?.value;
+  if (after) store.delete(AFTER_LOGIN);
+  return resumeAfterLogin(supabase, after);
+}
 
 export async function sendCode(_: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get("email") ?? "").trim();
@@ -38,14 +53,14 @@ export async function verifyCode(prev: FormState, form: FormData): Promise<FormS
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
   if (error) return { ...prev, error: "Ce code est invalide ou expiré. Vérifie-le ou demandes-en un autre." };
-  redirect("/collection");
+  redirect(await resume(supabase));
 }
 
-/** Ouvre la session portée par le lien du courriel. Renvoie false si elle est refusée. */
-export async function openLinkSession(access_token: string, refresh_token: string): Promise<boolean> {
+/** Ouvre la session portée par le lien du courriel. Renvoie la page où aller, ou null si elle est refusée. */
+export async function openLinkSession(access_token: string, refresh_token: string): Promise<string | null> {
   const supabase = await createClient();
   const { error } = await supabase.auth.setSession({ access_token: String(access_token), refresh_token: String(refresh_token) });
-  return !error;
+  return error ? null : resume(supabase);
 }
 
 export async function signOut() {
@@ -55,8 +70,9 @@ export async function signOut() {
 }
 
 export async function followEdition(form: FormData) {
-  const { supabase, userId } = await requireUser();
+  const { supabase, userId } = await viewer();
   const edition_id = idOf(form, "edition");
+  if (!userId) return loginFirst(`suivre:${edition_id}`);
   const { error } = await supabase.from("follow")
     .upsert({ user_id: userId, edition_id }, { onConflict: "user_id,edition_id", ignoreDuplicates: true });
   if (error) throw error;
@@ -101,8 +117,9 @@ export async function restoreSuggestions() {
 }
 
 export async function toggleVolume(form: FormData) {
-  const { supabase, userId } = await requireUser();
+  const { supabase, userId } = await viewer();
   const volume_id = idOf(form, "volume");
+  if (!userId) return loginFirst(`tome:${volume_id}`);
   const edition = idOf(form, "edition");
   // L'intention vient de l'écran affiché : un double clic ne défait pas l'action.
   const removing = form.get("owned") === "1";

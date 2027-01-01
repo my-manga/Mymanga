@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { affiliateId, amazonTag, amazonUrl, buyUrl } from "@/lib/buy";
-import { alertConfig, sendAlerts, type DueAlert } from "@/lib/alerts";
+import { alertConfig, alertsReady, missingSettings, sendAlerts, type DueAlert } from "@/lib/alerts";
 import { collectionToCsv, matchEditions, parseCollection } from "@/lib/collection-csv";
 import { readCsv } from "@/lib/csv";
 import { matchVolumes, volumeNumber, type BnfRecord } from "../scripts/bnf-lib";
@@ -16,11 +16,21 @@ describe("CSV de collection", () => {
   it("se réimporte tel quel", () => {
     const csv = collectionToCsv([shelf]);
     expect(csv).toContain('"1 à 3, 5"');
-    expect(csv.trimEnd().split(/\r?\n/).at(-1)).toMatch(/,"?1(, | à )2"?,$/);
+    expect(csv.trimEnd().split(/\r?\n/).at(-1)).toMatch(/,"?1(, | à )2"?,,,,$/);
     expect(csv).toContain("4, 6 à 9"); // le tome à venir n'est pas manquant
     const { entries, problems } = parseCollection(csv);
     expect(problems).toEqual([]);
     expect(entries[0]!.ranges).toEqual([{ from: 1, to: 3 }, { from: 5, to: 5 }]);
+  });
+  it("sort les envies, les prêts et les notes, même d'une série non suivie", () => {
+    const at = (id: number, title: string) => ({ id, name: "Simple", publisher: { name: "Kana" }, series: { title } });
+    const csv = collectionToCsv([shelf], [], [
+      { kind: "wish", text: "", number: 7, label: null, edition: at(1, shelf.title) }, { kind: "wish", text: "", number: 4, label: null, edition: at(1, shelf.title) },
+      { kind: "loan", text: "prêté à Marc le 2026-12-01", number: 2, label: null, edition: at(1, shelf.title) }, { kind: "rating", text: "4 sur 5", number: 1, label: null, edition: at(1, shelf.title) },
+      { kind: "wish", text: "", number: null, label: "=1+1", edition: at(2, "Nana") }]);
+    expect(csv).toContain(',"4, 7",2 (prêté à Marc le 2026-12-01),1 (4 sur 5)');
+    expect(csv).toContain("Nana,Kana,Simple,,,,,'=1+1,,");
+    expect(parseCollection(csv).entries).toHaveLength(1);
   });
   it("lit le point-virgule d'Excel et signale les lignes fautives", () => {
     const { entries, problems } = parseCollection("Série;Tomes possédés\nNaruto;1 à 3, 5\nBleach;beaucoup\nAkira;\n");
@@ -152,6 +162,8 @@ describe("envoi des alertes", () => {
   const alert = (id: number): DueAlert => ({ user_id: `u${id}`, email: `u${id}@example.com`, token: "tok", items: [{ volume_id: id, title: "A <b>", number: 3, label: null, edition_name: "Simple", confirmed: false, isbn13: "9782344062814" }] });
   it("refuse de partir sans adresse d'expéditeur", () => {
     expect(alertConfig({ ...env, ALERT_ADDRESS: undefined })).toBeNull();
+    expect(missingSettings(env)).toEqual(["CRON_SECRET", "SUPABASE_SECRET_KEY"]);
+    expect([alertsReady(env), alertsReady({ ...env, CRON_SECRET: "a", SUPABASE_SECRET_KEY: "b" })]).toEqual([false, true]);
   });
   it("continue après un échec et ne marque que ce qui est parti", async () => {
     const seen: { key: unknown; body: { to: string[]; html: string; text: string; headers: Record<string, string> } }[] = [];

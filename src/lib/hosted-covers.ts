@@ -168,6 +168,10 @@ export const HOSTED_COVERS: ReadonlySet<string> = new Set([
   "9782377174294", // Sword Art Online Alternative - Gun Gale Online 4
   "9782377172702", // Sword Art Online - Ordinal Scale 4
   "9782377173747", // Sword Art Online - Ordinal Scale 5
+  "9782344071137", // One Piece 114
+  "9791042023911", // One-Punch Man 36
+  "9791043311758", // L'atelier des sorciers 16
+  "9782505133940", // March comes in like a lion 18
 ]);
 
 /** Tirages promotionnels, avec un autocollant de prix ou l'image d'un supplément. On montre la couverture du tirage normal. */

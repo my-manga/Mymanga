@@ -18,6 +18,11 @@ export function alertConfig(env: Record<string, string | undefined>): AlertConfi
   return { apiKey, from, address, siteUrl: site, apiUrl: env.RESEND_BASE_URL ?? "https://api.resend.com", affiliate: affiliateId(env) };
 }
 
+/** Les réglages absents. Sans CRON_SECRET, Vercel se fait refuser chaque jour sans que rien ne le dise. */
+export const missingSettings = (env: Record<string, string | undefined>) =>
+  ["CRON_SECRET", "SUPABASE_SECRET_KEY", "RESEND_API_KEY", "ALERT_FROM", "ALERT_ADDRESS"].filter((k) => !env[k]);
+export const alertsReady = (env: Record<string, string | undefined>) => !!alertConfig(env) && missingSettings(env).length === 0;
+
 export function buildAlert(alert: DueAlert, cfg: AlertConfig) {
   const names = alert.items.map((i) => ({ ...i, name: volumeName(i) + (i.month ? ` (prévu en ${describeQcDate(i.month, "month")}, jour exact inconnu)` : i.confirmed ? "" : " (date annoncée, à confirmer en librairie)") }));
   const note = cfg.affiliate && alert.items.some((i) => i.isbn13) ? DISCLOSURE : "";

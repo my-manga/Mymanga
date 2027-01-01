@@ -1,11 +1,17 @@
 import { timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { alertConfig, sendAlerts, type DueAlert } from "@/lib/alerts";
+import { alertConfig, missingSettings, sendAlerts, type DueAlert } from "@/lib/alerts";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 export const maxDuration = 60;
 
 export async function GET(request: Request) {
+  const missing = missingSettings(process.env);
+  if (missing.length) {
+    // Dans les journaux de Vercel, avec les noms; la réponse publique n'en dit rien.
+    console.error(`Courriels de sortie en panne, réglages absents : ${missing.join(", ")}`);
+    return Response.json({ error: "Courriels non configurés." }, { status: 503 });
+  }
   const secret = process.env.CRON_SECRET;
   const given = Buffer.from(request.headers.get("authorization") ?? "");
   const wanted = Buffer.from(`Bearer ${secret}`);

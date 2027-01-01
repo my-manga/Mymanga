@@ -14,7 +14,8 @@ export function LinkSession({ expired }: { expired: boolean }) {
     const open = async () => {
       if (!access || !refresh) return setState("expired");
       setState("opening");
-      if (await openLinkSession(access, refresh).catch(() => false)) location.replace("/collection");
+      const next = await openLinkSession(access, refresh).catch(() => null);
+      if (next) location.replace(next);
       else setState("expired");
     };
     void open();
