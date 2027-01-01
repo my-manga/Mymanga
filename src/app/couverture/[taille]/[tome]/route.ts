@@ -29,12 +29,17 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
   const ids = tome.split("-");
   const version = ids[0]!.startsWith("v") ? ids.shift()!.slice(1) : null;
   const { url, key } = supabaseEnv();
-  const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, ...kept(1 / 8) }) } });
-  const [{ data, error }, special] = await Promise.all([
-    supabase.from("volume_isbn").select("isbn13, volume_id, cover_hash, cover_id").in("volume_id", ids).order("published_year", { ascending: false, nullsFirst: false }).limit(12),
+  const connect = (lookup: RequestInit) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, ...lookup }) } });
+  const isbns = (from: ReturnType<typeof connect>) => from.from("volume_isbn").select("isbn13, volume_id, cover_hash, cover_id").in("volume_id", ids).order("published_year", { ascending: false, nullsFirst: false }).limit(12);
+  const supabase = connect(kept(1 / 8));
+  const [first, special] = await Promise.all([
+    isbns(supabase),
     // La couverture d'un collector ne passe pas pour celle du tome, et l'inverse.
     supabase.from("variant").select("id, isbn13").or(`id.eq.${version ?? 0}${ids.length ? `,volume_id.in.(${ids})` : ""}`).not("isbn13", "is", null),
   ]);
+  let { data, error } = first;
+  // Un tome sans ISBN vient peut-être d'en recevoir un : on relit la base sans la copie gardée.
+  if (data && data.length < 12 && ids.some((id) => !data!.some((b) => String(b.volume_id) === id))) ({ data, error } = await isbns(connect({ cache: "no-store" })));
   if (error ?? special.error) return reply(EMPTY, "image/svg+xml", 300);
 
   let failed = false;
