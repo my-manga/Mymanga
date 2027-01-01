@@ -45,7 +45,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
   const view = !userId ? "fiches" : vue === "lecture" || vue === "fiches" ? vue : "tomes";
   const reading = view === "lecture";
   const [volumes, dates, story, expected, versions] = await Promise.all([
-    supabase.from("volume").select(`id, number, label${userId ? ", copy(id, variant(id, name, kind)), reading(read_on), wish(volume_id)" : ""}`).eq("edition_id", id).order("number"),
+    supabase.from("volume").select(`id, number, label${userId ? ", copy(id, variant(id, name, kind)), reading(read_on), wish(volume_id), book_order(id)" : ""}`).eq("edition_id", id).order("number"),
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("edition_id", id),
     supabase.from("edition_story").select("summary, from_publisher, first_year, last_year").eq("edition_id", id).maybeSingle(),
     // Réservée aux comptes : un visiteur ne voit que les vraies dates.
@@ -55,10 +55,10 @@ export default async function EditionPage({ params, searchParams }: Props) {
   const error = volumes.error ?? dates.error ?? story.error ?? expected?.error ?? versions.error;
   if (error) throw error;
   const qc = new Map((dates.data as VolumeQc[]).map((d) => [d.volume_id, d]));
-  const rows = volumes.data as unknown as { id: number; number: number | null; label: string | null; copy?: { id: number; variant: { id: number; name: string; kind: Kind } | null }[]; reading?: object[]; wish?: object[] }[];
+  const rows = volumes.data as unknown as { id: number; number: number | null; label: string | null; copy?: { id: number; variant: { id: number; name: string; kind: Kind } | null }[]; reading?: object[]; wish?: object[]; book_order?: object[] }[];
   const list = rows.map((v) => ({
     id: v.id, number: v.number, name: v.label ?? `Tome ${v.number}`, short: v.number ?? "HS",
-    owned: !!v.copy?.length, special: v.copy?.find((c) => c.variant)?.variant, onlySpecial: !!v.copy?.length && v.copy.every((c) => c.variant), read: !!v.reading?.length, wished: !!v.wish?.length, qc: qc.get(v.id),
+    owned: !!v.copy?.length, special: v.copy?.find((c) => c.variant)?.variant, onlySpecial: !!v.copy?.length && v.copy.every((c) => c.variant), read: !!v.reading?.length, wished: !!v.wish?.length, ordered: !v.copy?.length && !!v.book_order?.length, qc: qc.get(v.id),
   }));
   const about = story.data as { summary: string | null; from_publisher: boolean; first_year: number | null; last_year: number | null } | null;
   const status = statusLabel(e.status, about?.last_year ?? null, e.series.ended, Number(todayInQuebec().slice(0, 4)), list.length);
@@ -72,7 +72,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
   const alike = similar(await loadCards().catch(() => []), e.series.id); // un extra : la fiche s'affiche sans
   const specials = list.filter((v) => v.special).length;
   const variants = (versions.data as unknown as { id: number; name: string; volume: { id: number; number: number | null; label: string | null } }[]).toSorted((a, b) => (a.volume.number ?? 1e6) - (b.volume.number ?? 1e6));
-  const wanted = list.filter((v) => !v.owned && !v.qc?.upcoming);
+  const wanted = list.filter((v) => !v.owned && !v.ordered && !v.qc?.upcoming);
   const wished = wanted.length > 0 && wanted.every((v) => v.wished);
   const next = Math.floor(Math.max(0, ...rows.map((v) => Number(v.number)))) + 1;
   const ahead = chaptersAhead(e.series.title, e.name, next - 1);
@@ -93,8 +93,8 @@ export default async function EditionPage({ params, searchParams }: Props) {
           <div className="min-w-0 flex-1">
             <h1 className="title leading-tight">{e.series.title}</h1>
             <p className="mt-1 text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}</p>
-            {!userId ? <p className="mt-3 sm:text-lg">{list.length} tome{list.length > 1 && "s"} en français au catalogue.</p> : <><p className="mt-3 mb-3 sm:text-lg">Tu as {list.filter((v) => v.owned).length} des {list.length} tomes au catalogue{specials > 0 && `, dont ${specials} en version spéciale`}{list.some((v) => v.read) && ` et tu en as lu ${list.filter((v) => v.read).length}`}.</p>
-            <Shelf numbers={numbered.map((v) => v.number!)} owned={numbered.filter((v) => v.owned).map((v) => v.number!)} upcoming={numbered.filter((v) => v.qc?.upcoming).map((v) => v.number!)} /></>}
+            {!userId ? <p className="mt-3 sm:text-lg">{list.length} tome{list.length > 1 && "s"} en français au catalogue.</p> : <><p className="mt-3 mb-3 sm:text-lg">Tu as {list.filter((v) => v.owned).length} des {list.length} tomes au catalogue{specials > 0 && `, dont ${specials} en version spéciale`}{list.some((v) => v.ordered) && `, plus ${list.filter((v) => v.ordered).length} en commande`}{list.some((v) => v.read) && ` et tu en as lu ${list.filter((v) => v.read).length}`}.</p>
+            <Shelf numbers={numbered.map((v) => v.number!)} owned={numbered.filter((v) => v.owned).map((v) => v.number!)} upcoming={numbered.filter((v) => v.qc?.upcoming || v.ordered).map((v) => v.number!)} /></>}
           </div>
         </div>
         <section aria-label="La série" className="max-w-prose space-y-4">
@@ -150,30 +150,32 @@ export default async function EditionPage({ params, searchParams }: Props) {
         {list.length > 0 && view !== "fiches" && <RangeForm key={String(reading)} edition={e.id} reading={reading} />}
         <section>
           <h2 className="subtitle">{view === "fiches" ? userId ? "Ouvre un tome pour l'acheter, le prêter ou noter sa date" : "Tous les tomes" : reading ? "Touche un tome quand tu l'as lu" : "Touche un tome pour l'ajouter ou le retirer"}</h2>
+          {view === "tomes" && list.some((v) => v.ordered) && <p className="mt-1">Un tome commandé? Touche-le quand tu le reçois. Ta note est dans <Link className="underline underline-offset-4" href="/commandes">Commandés</Link>.</p>}
           <ul className="mt-4 grid grid-cols-4 gap-x-3 gap-y-4 min-[480px]:grid-cols-5 md:grid-cols-8 lg:grid-cols-10">
             {list.map((v) => {
               const face = (
                 <>
                   <span className="relative block">
                     <Cover className={!userId || v.owned || (reading && v.read) ? "" : "ghost"} volume={v.id} version={v.onlySpecial ? v.special!.id : null} title={e.series.title} number={v.short} />
+                    {v.ordered && <span className="absolute inset-x-0 bottom-2 truncate bg-next px-1 text-center text-xs font-bold text-paper">commandé</span>}
                     {v.special && <span className="absolute inset-x-0 bottom-2 truncate bg-obi px-1 text-center text-xs font-bold text-paper">{KINDS[v.special.kind].short}</span>}
                   </span>
                   <span className="mt-1.5 flex items-center justify-center gap-1.5 text-sm font-bold tabular-nums">
                     {v.short}
                     {(reading ? v.read : v.owned) && <svg aria-hidden viewBox="0 0 12 12" className={`size-4 rounded-full stroke-paper p-0.5 ${reading ? "bg-obi" : "bg-next"}`}><path d="m2.5 6.3 2.3 2.3 4.7-5" fill="none" strokeWidth="2" /></svg>}
-                    {!v.owned && v.qc?.upcoming && <span className="rounded-full bg-next px-1.5 text-xs text-paper">à venir</span>}
+                    {!v.owned && !v.ordered && v.qc?.upcoming && <span className="rounded-full bg-next px-1.5 text-xs text-paper">à venir</span>}
                   </span>
                 </>
               );
               return (
                 <li key={v.id}>
-                  {view === "fiches" ? <Link className="block" aria-label={v.special ? `${v.name}, ${v.special.name}` : v.name} href={`/tome/${v.id}`}>{face}</Link> : (
+                  {view === "fiches" ? <Link className="block" aria-label={`${v.name}${v.special ? `, ${v.special.name}` : ""}${v.ordered ? ", commandé" : ""}`} href={`/tome/${v.id}`}>{face}</Link> : (
                     <form action={reading ? toggleRead : toggleVolume}>
                       <input type="hidden" name="edition" value={e.id} />
                       <input type="hidden" name="volume" value={v.id} />
                       <input type="hidden" name="owned" value={v.owned ? "1" : "0"} />
                       <input type="hidden" name="read" value={v.read ? "1" : "0"} />
-                      <button aria-pressed={reading ? v.read : v.owned} aria-label={`${v.name}${v.special ? `, ${v.special.name}` : ""}${reading ? ", lu" : ""}`} className="block w-full cursor-pointer">{face}</button>
+                      <button aria-pressed={reading ? v.read : v.owned} aria-label={`${v.name}${v.special ? `, ${v.special.name}` : ""}${v.ordered ? ", commandé" : ""}${reading ? ", lu" : ""}`} className="block w-full cursor-pointer">{face}</button>
                     </form>
                   )}
                 </li>

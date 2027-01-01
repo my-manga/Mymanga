@@ -2,6 +2,7 @@ import { readCsv, writeCsv } from "./csv";
 import { formatRanges, parseRanges, type Range } from "./ranges";
 import { slugify } from "./text";
 import type { Shelf } from "./types";
+import { gapsOf } from "./volume";
 
 const OWNED = "Tomes possédés";
 export type Entry = { title: string; slug: string; edition: string; publisher: string; ranges: Range[] };
@@ -9,7 +10,7 @@ export type Entry = { title: string; slug: string; edition: string; publisher: s
 export type Special = { edition_id: number; number: number | null; name: string };
 
 /** Envie, prêt ou note, d'une série suivie ou non. */
-export type Extra = { kind: "wish" | "loan" | "rating"; text: string; number: number | null; label: string | null; edition: { id: number; name: string; publisher: { name: string }; series: { title: string } } };
+export type Extra = { kind: "wish" | "order" | "loan" | "rating"; text: string; number: number | null; label: string | null; edition: { id: number; name: string; publisher: { name: string }; series: { title: string } } };
 
 // Un texte écrit par quelqu'un ne doit pas devenir une formule dans Excel.
 const safe = (s: string) => (/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
@@ -17,13 +18,12 @@ const safe = (s: string) => (/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
 export function collectionToCsv(shelves: Shelf[], specials: Special[] = [], extras: Extra[] = []): string {
   const followed = new Set(shelves.map((s) => s.edition_id));
   const others = [...new Map(extras.filter((x) => !followed.has(x.edition.id)).map((x) => [x.edition.id, x.edition])).values()];
-  const extra = (id: number) => (["wish", "loan", "rating"] as const).map((kind) => safe(extras.filter((x) => x.kind === kind && x.edition.id === id)
+  const extra = (id: number) => (["wish", "order", "loan", "rating"] as const).map((kind) => safe(extras.filter((x) => x.kind === kind && x.edition.id === id)
     .toSorted((a, b) => (a.number ?? 1e6) - (b.number ?? 1e6)).map((x) => `${x.number ?? x.label ?? "HS"}${x.text && ` (${x.text})`}`).join(", ")));
   return writeCsv([
-    ["Série", "Éditeur", "Édition", OWNED, "Tomes manquants", "Tomes lus", "Versions spéciales", "Envies", "Prêts", "Notes"],
+    ["Série", "Éditeur", "Édition", OWNED, "Tomes manquants", "Tomes lus", "Versions spéciales", "Envies", "Commandes", "Prêts", "Notes"],
     ...shelves.map((s) => {
-      const skip = new Set([...s.owned, ...s.upcoming]);
-      return [s.title, s.publisher, s.edition_name, formatRanges(s.owned, s.numbers), formatRanges(s.numbers.filter((n) => !skip.has(n)), s.numbers), formatRanges(s.read, s.numbers),
+      return [s.title, s.publisher, s.edition_name, formatRanges(s.owned, s.numbers), formatRanges(gapsOf(s), s.numbers), formatRanges(s.read, s.numbers),
         specials.filter((x) => x.edition_id === s.edition_id).map((x) => `${x.number ?? "HS"} (${x.name})`).join(", "), ...extra(s.edition_id)];
     }),
     ...others.map((e) => [e.series.title, e.publisher.name, e.name, "", "", "", "", ...extra(e.id)]),

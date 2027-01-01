@@ -5,7 +5,8 @@ import { shops, type Shop } from "@/lib/buy";
 import { requireUser } from "@/lib/supabase/server";
 
 export type Found = { volume_id: number; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; owned: boolean;
-  variant_id: number | null; variant_name: string | null; mine: string[]; jackets: { id: number; name: string; owned: boolean }[] | null };
+  variant_id: number | null; variant_name: string | null; mine: string[]; jackets: { id: number; name: string; owned: boolean }[] | null;
+  orders: { name: string | null; ordered_on: string; note: string | null; noted_on: string | null }[] | null };
 export type ScanResult = { isbn: string; found: Found | null; buy: Shop[] };
 
 type Client = Awaited<ReturnType<typeof requireUser>>["supabase"];
@@ -45,6 +46,17 @@ export async function addScanned(raw: string, jacket: number | null = null): Pro
     const { error } = await supabase.from("copy").insert({ user_id: userId, volume_id: found.volume_id, variant_id: choice?.id ?? found.variant_id });
     if (error) throw error;
   }
+  return { isbn, found: await find(supabase, isbn), buy: shops(isbn) };
+}
+
+/** Commandé en librairie ou en ligne, le livre ou sa fiche sous les yeux. */
+export async function orderScanned(raw: string): Promise<ScanResult> {
+  const { supabase, userId } = await requireUser();
+  const isbn = checked(raw);
+  const found = await find(supabase, isbn);
+  if (!found) return { isbn, found, buy: shops(isbn) };
+  const { error } = await supabase.from("book_order").insert({ user_id: userId, volume_id: found.volume_id, variant_id: found.variant_id });
+  if (error && error.code !== "23505") throw error;
   return { isbn, found: await find(supabase, isbn), buy: shops(isbn) };
 }
 

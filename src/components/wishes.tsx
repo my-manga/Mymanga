@@ -3,6 +3,7 @@ import { toggleVersionWish, toggleWish } from "@/app/actions";
 import { Buy, BuyByTitle } from "@/components/buy";
 import { Cover } from "@/components/cover";
 import { formatPrice } from "@/components/offer";
+import { OrderButton } from "@/components/order";
 import { formatRanges } from "@/lib/ranges";
 
 export type Wish = { volume_id: number; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; isbn13: string | null; price_cents: number | null; price_from: string | null; variant_id: number | null; variant_name: string | null };
@@ -47,6 +48,7 @@ export function WishList({ list, readOnly = false }: { list: Wish[]; readOnly?: 
               {first.edition_name !== "Simple" && <p className="text-soft">Édition {first.edition_name}</p>}
               {group.length > 1 && <p>{group.length} tomes{plain && ` : ${formatRanges(numbers, every(numbers))}`}. Commence par le {nameOf(first)}.</p>}
               {first.isbn13 ? <Buy isbn={first.isbn13} cents={first.price_cents} from={first.price_from} /> : <BuyByTitle name={`${first.title} ${nameOf(first)}`} />}
+              {!readOnly && <div className="my-2"><OrderButton volume={first.volume_id} edition={first.edition_id} variant={first.variant_id} label={`${first.title}, ${nameOf(first)}`} /></div>}
               {group.length === 1 ? !readOnly && <Remove wish={first} /> : (
                 <details>
                   <summary className="min-h-11 cursor-pointer content-center font-bold">Voir les {group.length} tomes</summary>

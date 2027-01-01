@@ -49,7 +49,7 @@ export default async function AccountPage() {
         </section>
         <section className="space-y-3">
           <h2>Exporter ma collection</h2>
-          <p>Tes tomes, tes lectures, tes versions spéciales, tes envies, tes prêts et tes notes. Le fichier s&apos;ouvre dans Excel. Réimporté ici, il redonne tes tomes, et tes lectures si tu coches la case.</p>
+          <p>Tes tomes, tes lectures, tes versions spéciales, tes envies, tes commandes, tes prêts et tes notes. Le fichier s&apos;ouvre dans Excel. Réimporté ici, il redonne tes tomes, et tes lectures si tu coches la case.</p>
           <a className="button-quiet" href="/compte/export" download>Télécharger le CSV</a>
         </section>
         <section className="space-y-3">

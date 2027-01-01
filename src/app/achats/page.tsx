@@ -4,6 +4,7 @@ import { Buy, BuyByTitle, Disclosure } from "@/components/buy";
 import { Cover } from "@/components/cover";
 import { formatPrice } from "@/components/offer";
 import { Header } from "@/components/header";
+import { OrderButton } from "@/components/order";
 import { requireUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "À acheter" };
@@ -37,6 +38,7 @@ export default async function ShoppingPage() {
               {r.edition_name !== "Simple" && <p className="text-soft">Édition {r.edition_name}</p>}
               <p>{r.missing === 1 ? "C'est le dernier qui te manque" : `Il t'en manque ${r.missing}`}</p>
               {r.isbn13 ? <Buy isbn={r.isbn13} cents={r.price_cents} from={r.price_from} /> : <BuyByTitle name={`${r.title} ${r.label ?? `tome ${r.number}`}`} />}
+              <div className="mt-2"><OrderButton volume={r.volume_id} edition={r.edition_id} label={`${r.title}, ${r.label ?? `tome ${r.number}`}`} /></div>
               </div>
             </li>
           ))}

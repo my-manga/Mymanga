@@ -5,7 +5,7 @@ export function describeQcDate(date: string | null, status: QcDateStatus): strin
   if (!date || status === "unknown") return "Date au Québec inconnue";
   const d = new Date(`${date}T12:00:00Z`);
   const month = d.toLocaleDateString("fr-CA", { month: "long", year: "numeric", timeZone: "UTC" });
-  const day = d.toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const day = d.toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/^1 /, "1er ");
   if (status === "month") return month;
   if (status === "estimated") return `vers ${month}, estimation`;
   if (status === "mine") return `${day}, ta date`;

@@ -7,6 +7,7 @@ import { Header } from "@/components/header";
 import { Shelf } from "@/components/shelf";
 import { formatRanges } from "@/lib/ranges";
 import { requireUser } from "@/lib/supabase/server";
+import { gapsOf } from "@/lib/volume";
 import type { Shelf as ShelfRow } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Ma collection" };
@@ -21,7 +22,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
   const { supabase } = await requireUser();
   const { voir } = await searchParams;
   const latest = { ascending: false, nullsFirst: false };
-  const [{ data, error }, loans, wishes, wants, covers] = await Promise.all([
+  const [{ data, error }, loans, wishes, wants, covers, orders] = await Promise.all([
     supabase.from("my_shelf").select("*").order("title").order("edition_id"),
     supabase.from("my_loans").select("copy_id", { count: "exact", head: true }),
     supabase.from("my_wishes").select("volume_id", { count: "exact", head: true }),
@@ -30,14 +31,15 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
     supabase.from("edition").select("id, follow!inner(edition_id), cover:volume(id, number), mine:volume(id, number, copy!inner(id))")
       .order("number", { referencedTable: "cover", ...latest }).limit(3, { referencedTable: "cover" })
       .order("number", { referencedTable: "mine", ...latest }).limit(3, { referencedTable: "mine" }),
+    supabase.from("book_order").select("id", { count: "exact", head: true }),
   ]);
-  const failed = error ?? loans.error ?? wishes.error ?? wants.error ?? covers.error;
+  const failed = error ?? loans.error ?? wishes.error ?? wants.error ?? covers.error ?? orders.error;
   if (failed) throw failed;
   const shelves = data as ShelfRow[];
   const best = new Map((covers.data as unknown as Best[]).map((e) => [e.id, e.mine.length ? e.mine : e.cover]));
   const unread = shelves.reduce((n, s) => { const read = new Set(s.read); return n + s.owned.filter((v) => !read.has(v)).length; }, 0);
   const owned = shelves.reduce((n, s) => n + s.owned.length, 0);
-  const lacking = (s: ShelfRow) => s.numbers.length - s.owned.length - s.upcoming.length;
+  const lacking = (s: ShelfRow) => gapsOf(s).length;
   const missing = shelves.reduce((n, s) => n + lacking(s), 0);
   const view = VIEWS.find(([key]) => key === voir)?.[0] ?? "";
   const shown = shelves.filter((s) => view === "" || (view === "completes") === (s.numbers.length > 0 && lacking(s) === 0));
@@ -60,6 +62,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
               {unread > 0 && <Link className="button-quiet" href="/lecture">À lire ({unread})</Link>}
               <Link className="button-quiet" href="/envies">Mes envies{wishes.count! > 0 && ` (${wishes.count})`}</Link>
               <Link className="button-quiet" href="/suggestions">Suggestions</Link>
+              {orders.count! > 0 && <Link className="button-quiet" href="/commandes">Commandés ({orders.count})</Link>}
               {loans.count! > 0 && <Link className="button-quiet" href="/prets">Prêtés ({loans.count})</Link>}
             </nav>
 
@@ -89,14 +92,13 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
               {shown.length === 0 && <p className="mt-5">{view === "completes" ? "Aucune série complète pour l'instant." : "Rien à compléter : toutes tes séries sont à jour."}</p>}
               <ul className="mt-5 grid grid-cols-3 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-4 lg:grid-cols-6">
                 {shown.map((s, i) => {
-                  const have = new Set([...s.owned, ...s.upcoming]);
-                  const gaps = s.numbers.filter((n) => !have.has(n));
+                  const gaps = gapsOf(s);
                   const cover = best.get(s.edition_id);
                   return (
                     <li key={s.edition_id}>
                       <Link className="group block" href={`/edition/${s.edition_id}`}>
                         <Cover className={s.owned.length ? "" : "ghost"} volume={cover?.map((v) => v.id)} title={s.title} number={cover?.[0]?.number} eager={i < 6} />
-                        <span className="mt-3 block"><Shelf numbers={s.numbers} owned={s.owned} upcoming={s.upcoming} /></span>
+                        <span className="mt-3 block"><Shelf numbers={s.numbers} owned={s.owned} upcoming={[...s.upcoming, ...s.ordered]} /></span>
                         <h3 className="mt-2 text-[15px] font-bold leading-snug group-hover:underline">{s.title}</h3>
                       </Link>
                       <p className="text-sm text-soft">{s.publisher}{s.edition_name !== "Simple" && `, édition ${s.edition_name}`}</p>
@@ -104,6 +106,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
                         {s.numbers.length === 0 ? "Tomes pas encore au catalogue" : gaps.length === 0 ? "Rien ne manque"
                           : s.owned.length === 0 ? `Aucun tome sur ${s.numbers.length - s.upcoming.length}` : `Il manque ${formatRanges(gaps, s.numbers)}`}
                       </p>
+                      {s.ordered.length > 0 && <p className="text-sm font-bold text-next">Commandé : {formatRanges(s.ordered, s.numbers)}</p>}
                     </li>
                   );
                 })}

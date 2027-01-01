@@ -199,10 +199,48 @@ export async function proposeVersion(_: FormState, form: FormData): Promise<Form
   return { message: `${name} est dans ta collection.` };
 }
 
+/** Un tome commandé n'est ni possédé ni manquant. La base l'efface des commandes dès qu'il entre dans la collection. */
+export async function placeOrder(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const volume_id = idOf(form, "volume");
+  const { error } = await supabase.from("book_order").insert({ user_id: userId, volume_id, variant_id: form.get("variant") ? idOf(form, "variant") : null });
+  if (error && error.code !== "23505") throw error; // double clic
+  refreshVersions(volume_id, idOf(form, "edition"));
+}
+
+export async function noteOrder(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase, userId } = await requireUser();
+  const note = String(form.get("note") ?? "").replace(/\s+/g, " ").trim().slice(0, 200) || null;
+  const { data, error } = await supabase.from("book_order").update({ note }).eq("user_id", userId).eq("id", idOf(form, "order")).select("id");
+  if (error) throw error;
+  if (!data.length) return { error: "Cette commande n'existe plus. Recharge la page." };
+  revalidatePath(`/tome/${idOf(form, "volume")}`);
+  revalidatePath("/commandes");
+  return {};
+}
+
+export async function receiveOrder(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const order = await supabase.from("book_order").select("volume_id, variant_id").eq("user_id", userId).eq("id", idOf(form, "order")).maybeSingle();
+  if (order.error) throw order.error;
+  if (order.data) { // sinon : double clic
+    const { error } = await supabase.from("copy").insert({ user_id: userId, ...order.data });
+    if (error) throw error;
+  }
+  refreshVersions(idOf(form, "volume"), idOf(form, "edition"));
+}
+
+export async function cancelOrder(form: FormData) {
+  const { supabase, userId } = await requireUser();
+  const { error } = await supabase.from("book_order").delete().eq("user_id", userId).eq("id", idOf(form, "order"));
+  if (error) throw error;
+  refreshVersions(idOf(form, "volume"), idOf(form, "edition"));
+}
+
 function refreshVersions(volume: number, edition: number) {
   revalidatePath(`/tome/${volume}`);
   revalidatePath(`/edition/${edition}`);
-  revalidatePath("/envies");
+  for (const path of ["/envies", "/commandes", "/achats", "/a-venir", "/collection"]) revalidatePath(path);
 }
 
 export async function toggleRead(form: FormData) {
