@@ -328,13 +328,34 @@ export async function noteNextRelease(_: FormState, form: FormData): Promise<For
   return {};
 }
 
-export async function addNextVolume(form: FormData) {
+const BAD_ISBN = "Cet ISBN est invalide. Recopie les 13 chiffres sous le code-barres.";
+const ISBN_ERRORS: Record<string, string> = {
+  isbn: "Cet ISBN est déjà celui d'un autre tome au catalogue.",
+  langue: "Cet ISBN n'est pas celui d'un livre en français. Il commence d'habitude par 978-2 ou 979-10.",
+  refus: "Ce tome a déjà un ISBN.",
+};
+
+export async function addNextVolume(_: FormState, form: FormData): Promise<FormState> {
   const { supabase } = await requireUser();
   const edition = idOf(form, "edition");
-  const { data, error } = await supabase.rpc("add_next_volume", { edition, expected: idOf(form, "number") });
-  if (error?.hint === "limite") redirect(`/edition/${edition}?limite=1`);
-  if (error) throw error;
+  const raw = String(form.get("isbn") ?? "").trim();
+  const isbn = raw ? toIsbn13(raw) : null;
+  if (raw && !isbn) return { error: BAD_ISBN };
+  const { data, error } = await supabase.rpc("add_next_volume", { edition, expected: idOf(form, "number"), isbn });
+  if (error?.hint === "limite") return { error: "Tu as déjà ajouté trois tomes à cette série ce mois-ci. Réessaie plus tard." };
+  if (error) { const known = ISBN_ERRORS[error.hint ?? ""]; if (known) return { error: known }; throw error; }
   redirect(`/tome/${data}`);
+}
+
+export async function addIsbn(_: FormState, form: FormData): Promise<FormState> {
+  const { supabase } = await requireUser();
+  const volume = idOf(form, "volume");
+  const isbn = toIsbn13(String(form.get("isbn") ?? ""));
+  if (!isbn) return { error: BAD_ISBN };
+  const { error } = await supabase.rpc("add_volume_isbn", { volume, isbn });
+  if (error) { const known = ISBN_ERRORS[error.hint ?? ""]; if (known) return { error: known }; throw error; }
+  refreshVersions(volume, idOf(form, "edition"));
+  return {};
 }
 
 export async function requestSeries(form: FormData) {
