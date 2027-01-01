@@ -30,6 +30,11 @@ it("propose le prochain tome à lire, puis avance", async () => {
   expect(await rows("select cardinality(read) n from my_shelf")).toEqual([{ n: 3 }]);
 });
 
+it("une série lue sans date est commencée", async () => {
+  await rows(`update reading set read_on = null`);
+  expect(await rows("select last_read, started from my_reading")).toEqual([{ last_read: null, started: true }]);
+});
+
 it("un doublon ne compte pas deux fois à lire", async () => {
   await rows(`insert into copy (user_id, volume_id) select '${ALICE}', x.id from ${vol("Bleach", "5")} x`);
   expect(await rows("select unread from my_reading")).toEqual([{ unread: 2 }]);

@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { AFTER_LOGIN, resumeAfterLogin } from "@/lib/after-login";
 import { createClient } from "@/lib/supabase/server";
 
 /** Arrivée par le lien du courriel. */
@@ -9,5 +11,9 @@ export async function GET(request: Request) {
   if (!code) redirect(params.has("error") ? "/connexion?lien=expire" : "/connexion");
   const supabase = await createClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
-  redirect(error ? "/connexion?lien=expire" : "/collection");
+  if (error) redirect("/connexion?lien=expire");
+  const store = await cookies();
+  const after = store.get(AFTER_LOGIN)?.value;
+  if (after) store.delete(AFTER_LOGIN);
+  redirect(await resumeAfterLogin(supabase, after));
 }

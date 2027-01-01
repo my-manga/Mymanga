@@ -14,14 +14,14 @@ import { HOSTED_COVERS } from "@/lib/hosted-covers";
 import { describeQcDate, formatDay, monthOf, todayInQuebec } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
-import { neighbours, standing } from "@/lib/volume";
+import { lacking, neighbours, standing } from "@/lib/volume";
 import { listNames, STANDARD, type Version } from "@/lib/versions";
 import { DateForm } from "./date-form";
 import { IsbnForm } from "./isbn-form";
 import { LendForm } from "./lend-form";
 import { Versions } from "./versions";
 
-type Isbn = { isbn13: string; published_year: number | null; listed_on: string | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null; summary: string | null; cover_hash: string | null; cover_id: number | null };
+type Isbn = { isbn13: string; published_year: number | null; listed_on: string | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null; summary: string | null; cover_hash: string | null; cover_id: number | null; added_on: string; detailed_at: string | null; cover_tried_at: string | null };
 type Volume = {
   id: number; number: number | null; label: string | null; volume_isbn: Isbn[];
   variant: (Version & { variant_wish?: object[] })[];
@@ -41,7 +41,7 @@ type Props = { params: Promise<{ id: string }> };
 const loadVolume = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by, qc_date, qc_precision, qc_price_cents, qc_from, qc_checked_at${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash, cover_id), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
+  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by, qc_date, qc_precision, qc_price_cents, qc_from, qc_checked_at${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash, cover_id, added_on, detailed_at, cover_tried_at), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, v: data as unknown as Volume };
@@ -60,12 +60,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function VolumePage({ params }: Props) {
   const { id } = await params;
   const { supabase, userId, v } = await loadVolume(id);
-  const [qc, best, all] = await Promise.all([
+  const [qc, best, all, ahead] = await Promise.all([
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("volume_id", id).maybeSingle(),
     supabase.from("best_isbn").select("isbn13").eq("volume_id", id).maybeSingle(),
     supabase.from("volume").select(`id, number, label${userId ? ", copy(id)" : ""}, volume_isbn(published_year)`).eq("edition_id", v.edition.id).order("number").order("id"),
+    supabase.from("volume_qc").select("volume_id").eq("edition_id", v.edition.id).eq("upcoming", true),
   ]);
-  const error = qc.error ?? best.error ?? all.error;
+  const error = qc.error ?? best.error ?? all.error ?? ahead.error;
   if (error) throw error;
   if (!qc.data) notFound();
   const { edition } = v;
@@ -89,16 +90,23 @@ export default async function VolumePage({ params }: Props) {
   const local = PRICE_SOURCES.map(priceFrom).find(Boolean);
   const offers = v.offer.filter((o) => !/^amazon/i.test(o.retailer.name) && !PRICE_SOURCES.includes(o.retailer.name)).toSorted((a, b) => (a.price_cents ?? Infinity) - (b.price_cents ?? Infinity));
 
-  const series = (all.data as unknown as Sibling[]).map((s) => ({ ...s, owned: !!s.copy?.length }));
+  const soon = new Set(ahead.data!.map((x) => x.volume_id));
+  const series = (all.data as unknown as Sibling[]).map((s) => ({ ...s, owned: !!s.copy?.length, upcoming: soon.has(s.id) }));
   const { previous, next, ribbon } = neighbours(series, v.id);
   const numbered = series.filter((s) => s.number !== null);
   const mine = series.filter((s) => s.owned).length;
+  const missing = lacking(series).length;
   const lastYear = Math.max(0, ...series.flatMap((s) => s.volume_isbn.map((i) => i.published_year ?? 0)));
   const count = `${series.length} tome${series.length > 1 ? "s" : ""}`;
 
   const chapters = chaptersOf(edition.series.title, edition.name, v.number === null ? null : Number(v.number));
 
   const summary = fact("summary") as string | null;
+  // La BnF demande la date à laquelle ses données, puis ses images, ont été récupérées.
+  const source = book[0];
+  const read_at = source && (source.detailed_at ? dayOf(source.detailed_at) : formatDay(source.added_on));
+  const seen_at = source && (source.cover_tried_at ? dayOf(source.cover_tried_at) : formatDay(source.added_on));
+  const fromBnf = source && !HOSTED_COVERS.has(source.isbn13) && !source.cover_hash && !source.cover_id;
   const wished = !!v.wish?.length;
   const authors = fact("authors") as string[] | null;
   const listed = fact("listed_on") as string | null;
@@ -231,10 +239,10 @@ export default async function VolumePage({ params }: Props) {
               <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href={`/edition/${edition.id}`}>Voir les {count}</Link>
             </div>
             <p>
-              {userId && mine > 0 ? `Tu as ${mine} des ${count}${mine < series.length ? `, il t'en manque ${series.length - mine}` : " : série complète"}.` : `${count} en français.`}
+              {userId && mine > 0 ? `Tu as ${mine} des ${count}${missing > 0 ? `, il t'en manque ${missing}` : mine === series.length ? " : série complète" : ", rien ne manque pour l'instant"}.` : `${count} en français.`}
               {edition.status === "finished" ? " Série terminée." : lastYear > 0 && ` Dernier tome paru en ${lastYear}.`}
             </p>
-            {userId && <div className="mt-3"><Shelf numbers={numbered.map((s) => s.number!)} owned={numbered.filter((s) => s.owned).map((s) => s.number!)} /></div>}
+            {userId && <div className="mt-3"><Shelf numbers={numbered.map((s) => s.number!)} owned={numbered.filter((s) => s.owned).map((s) => s.number!)} upcoming={numbered.filter((s) => s.upcoming && !s.owned).map((s) => s.number!)} /></div>}
             <ul className="rail mt-4 pt-1">
               {ribbon.map((s) => (
                 <li key={s.id} className="w-24 shrink-0 snap-start sm:w-28">
@@ -255,7 +263,7 @@ export default async function VolumePage({ params }: Props) {
             <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
               {facts.map(([term, value]) => <div key={term} className="min-w-0"><dt className="text-sm text-soft">{term}</dt><dd className="font-bold break-words">{value}</dd></div>)}
             </dl>
-            <p className="mt-4 text-sm text-soft">{isbn && HOSTED_COVERS.has(isbn) ? "Couverture de l'éditeur. Informations" : "Couverture et informations"} : Bibliothèque nationale de France{isbn && fact("cover_hash") ? <> et <a className="underline" href={`https://inventaire.io/entity/isbn:${isbn}`}>Inventaire</a></> : isbn && fact("cover_id") ? <> et <a className="underline" href={`https://openlibrary.org/isbn/${isbn}`}>Open Library</a></> : null}.</p>
+            <p className="mt-4 text-sm text-soft">{isbn && HOSTED_COVERS.has(isbn) ? "Couverture de l'éditeur. Informations" : "Couverture et informations"} : Bibliothèque nationale de France{isbn && fact("cover_hash") ? <> et <a className="underline" href={`https://inventaire.io/entity/isbn:${isbn}`}>Inventaire</a></> : isbn && fact("cover_id") ? <> et <a className="underline" href={`https://openlibrary.org/isbn/${isbn}`}>Open Library</a></> : null}.{source && ` Récupération : informations le ${read_at}${fromBnf ? `, couverture le ${seen_at}` : ""}.`}</p>
           </section>
 
           {owned && (

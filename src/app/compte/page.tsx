@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { Header } from "@/components/header";
-import { alertConfig } from "@/lib/alerts";
+import { alertsReady } from "@/lib/alerts";
 import { Notify } from "@/components/notify";
 import { requireUser } from "@/lib/supabase/server";
 import { deleteAccount, setAlerts } from "./actions";
@@ -31,7 +31,7 @@ export default async function AccountPage() {
         <section className="space-y-3">
           <h2>Courriels de sortie</h2>
           <p>{on ? "Tu reçois un courriel quand un tome qui te manque sort au Québec." : "Reçois un courriel quand un tome qui te manque sort au Québec. Tu peux arrêter en tout temps."}</p>
-          {!alertConfig(process.env) && <p className="text-soft">L&apos;envoi des courriels n&apos;est pas encore en marche. Ton choix sera gardé pour ce moment-là.</p>}
+          {!alertsReady(process.env) && <p className="text-soft">L&apos;envoi des courriels n&apos;est pas encore en marche. Ton choix sera gardé pour ce moment-là.</p>}
           <form action={setAlerts}>
             <input type="hidden" name="on" value={on ? "0" : "1"} />
             <button className={on ? "button-quiet" : "button"}>{on ? "Arrêter les courriels" : "Activer les courriels"}</button>
@@ -49,7 +49,7 @@ export default async function AccountPage() {
         </section>
         <section className="space-y-3">
           <h2>Exporter ma collection</h2>
-          <p>Le fichier s&apos;ouvre dans Excel et peut être réimporté ici.</p>
+          <p>Tes tomes, tes lectures, tes versions spéciales, tes envies, tes prêts et tes notes. Le fichier s&apos;ouvre dans Excel. Réimporté ici, il redonne tes tomes, et tes lectures si tu coches la case.</p>
           <a className="button-quiet" href="/compte/export" download>Télécharger le CSV</a>
         </section>
         <section className="space-y-3">

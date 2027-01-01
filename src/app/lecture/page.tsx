@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "À lire" };
 
-type Next = { edition_id: number; title: string; edition_name: string; volume_id: number; number: number | null; label: string | null; unread: number; last_read: string | null };
+type Next = { edition_id: number; title: string; edition_name: string; volume_id: number; number: number | null; label: string | null; unread: number; started: boolean };
 
 export default async function ReadingPage() {
   const { supabase } = await requireUser();
@@ -15,7 +15,7 @@ export default async function ReadingPage() {
   const { data, error } = await supabase.from("my_reading").select("*").order("last_read", { ascending: false, nullsFirst: false }).order("title").order("edition_id");
   if (error) throw error;
   const list = data as Next[];
-  const groups = [["En cours", list.filter((r) => r.last_read)], ["Pas commencées", list.filter((r) => !r.last_read)]] as const;
+  const groups = [["En cours", list.filter((r) => r.started)], ["Pas commencées", list.filter((r) => !r.started)]] as const;
   const total = list.reduce((n, r) => n + r.unread, 0);
   return (
     <>
