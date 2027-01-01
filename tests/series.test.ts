@@ -36,6 +36,12 @@ it("accorde le titre du partage", () => expect(["Marie", "Élise", "Alex"].map(w
 
 it("nettoie le résumé de l'éditeur", () => {
   expect(tidySummary("<p>Votre épicier est un assassin.Shin affronte un ennemi !Que faire ?</p>")).toBe("Votre épicier est un assassin. Shin affronte un ennemi ! Que faire ?");
+  // Notice 9782820300348 et 9782344006603, telles que la BnF les donne.
+  expect(tidySummary("Denji doit choisir son camp&C est alors qu il assiste à l activation du mécanisme, une fois pour toutes&")).toBe("Denji doit choisir son camp… C'est alors qu'il assiste à l'activation du mécanisme, une fois pour toutes…");
+  expect(tidySummary("L aventure placée au cSur du récit, d une sSur, une Suvre de l auteur, aujourd hui rare. Il y a quelqu un")).toBe("L'aventure placée au cœur du récit, d'une sœur, une œuvre de l'auteur, aujourd'hui rare. Il y a quelqu'un");
+  expect(tidySummary("En 1984&comma; commençait la guerre &excl; Un samourai&#776; japonais, un chef-d Suvre")).toBe("En 1984, commençait la guerre ! Un samouraï japonais, un chef-d'œuvre");
+  const fine = "L est un détective de classe S et rival de Light, N aussi. La guilde Fire & Flame attend une suite attendueSur la planète. A t il menti ?";
+  expect(tidySummary(fine)).toBe(fine);
   expect(tidySummary("Manga.")).toBeNull();
   expect(tidySummary(undefined)).toBeNull();
   const long = tidySummary("Une phrase assez longue pour compter ici. ".repeat(60))!;
