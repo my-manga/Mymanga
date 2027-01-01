@@ -1,27 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Cover } from "@/components/cover";
+import { FilterBar } from "@/components/filter-bar";
 import { Filters } from "@/components/filters";
 import { Header } from "@/components/header";
-import { describeQcDate, monthOf, type QcDateStatus } from "@/lib/dates";
+import { loadEditions } from "@/lib/cards";
+import { filterRows, readFilter } from "@/lib/filter";
+import { describeQcDate, monthOf, todayInQuebec, type QcDateStatus } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Nouveautés manga en français", description: "Les mangas parus en français depuis six mois, avec les liens pour les acheter dans une librairie du Québec.", alternates: { canonical: "/nouveautes" } };
 
-type NewVolume = { volume_id: number; title: string; edition_name: string; number: number | null; label: string | null; seen_on: string; local_date: boolean; qc_date_status: QcDateStatus; owned?: boolean; followed?: boolean };
+type NewVolume = { volume_id: number; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; seen_on: string; local_date: boolean; qc_date_status: QcDateStatus; owned?: boolean; followed?: boolean };
 const VIEWS = [["", "Toutes"], ["mes-series", "Mes séries"]] as const;
 
-export default async function NewPage({ searchParams }: { searchParams: Promise<{ voir?: string | string[] }> }) {
+export default async function NewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { supabase, userId } = await viewer();
-  const view = userId && (await searchParams).voir === "mes-series" ? "mes-series" : "";
+  const params = await searchParams;
+  const view = userId && params.voir === "mes-series" ? "mes-series" : "";
   const query = supabase.from(userId ? "new_volumes" : "new_releases").select("*");
-  const [{ data, error }, orders] = await Promise.all([
+  const [{ data, error }, orders, cards] = await Promise.all([
     (view ? query.eq("followed", true) : query).order("seen_on", { ascending: false }).order("title").order("volume_id").limit(300),
     userId ? supabase.from("book_order").select("volume_id") : { data: [], error: null },
+    loadEditions().catch(() => []),
   ]);
   if (error ?? orders.error) throw error ?? orders.error;
   const ordered = new Set(orders.data!.map((o) => o.volume_id));
-  const all = data as NewVolume[];
+  const filter = readFilter(params), year = Number(todayInQuebec().slice(0, 4)), ids = new Set((data as NewVolume[]).map((v) => v.edition_id));
+  const all = filterRows(data as NewVolume[], cards, filter, year);
   // Une réédition n'est une nouvelle que pour qui la suit : les autres passent à la fin.
   const again = all.filter((v) => v.edition_name !== "Simple" && !v.followed);
   const months = [...Map.groupBy(all.filter((v) => !again.includes(v)), (v) => monthOf(v.seen_on)), ...(again.length ? [["Rééditions et éditions spéciales", again] as const] : [])];
@@ -32,8 +38,9 @@ export default async function NewPage({ searchParams }: { searchParams: Promise<
       <main id="contenu" className="mx-auto max-w-6xl px-4 pb-16">
         <h1 className="title">Nouveautés</h1>
         <p className="mt-1 max-w-2xl text-soft">Les tomes parus en français depuis six mois, selon leur arrivée à la Bibliothèque nationale de France. Une date d&apos;ici s&apos;affiche quand on la connaît.</p>
-        {userId && <Filters label="Filtrer les nouveautés" path="/nouveautes" views={VIEWS} current={view} />}
-        {months.length === 0 && <p className="mt-6">{view ? "Rien de nouveau dans tes séries depuis six mois." : "Aucune nouveauté pour l'instant."}</p>}
+        {userId && <Filters label="Filtrer les nouveautés" path="/nouveautes" views={VIEWS} current={view} filter={filter} />}
+        <FilterBar path="/nouveautes" cards={cards.filter((c) => ids.has(c.id))} filter={filter} year={year} count={all.length} kept={view ? { voir: view } : {}} />
+        {months.length === 0 && <p className="mt-6">{Object.keys(filter).length ? "Aucune nouveauté avec ces filtres." : view ? "Rien de nouveau dans tes séries depuis six mois." : "Aucune nouveauté pour l'instant."}</p>}
         {months.map(([month, volumes], m) => (
           <section key={month} className="mt-8">
             <h2 className="subtitle">{month}</h2>

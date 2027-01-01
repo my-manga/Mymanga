@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Buy, Disclosure } from "@/components/buy";
 import { Cover } from "@/components/cover";
+import { FilterBar } from "@/components/filter-bar";
 import { Header } from "@/components/header";
 import { OrderButton } from "@/components/order";
 import { ShareLink } from "@/components/share-link";
-import { describeExpected, describeQcDate, monthOf, type QcDateStatus } from "@/lib/dates";
+import { loadEditions } from "@/lib/cards";
+import { filterRows, readFilter } from "@/lib/filter";
+import { describeExpected, describeQcDate, monthOf, todayInQuebec, type QcDateStatus } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 import { NextForm } from "./next-form";
 
@@ -64,26 +67,30 @@ function Releases({ items, ordered }: { items: Release[]; ordered: Ordered }) {
 
 const NOTHING = { data: [], error: null };
 
-export default async function ComingPage() {
+export default async function ComingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { supabase, userId } = await viewer();
-  const [releases, coming, next, follows, orders] = await Promise.all([
+  const [releases, coming, next, follows, orders, cards] = await Promise.all([
     supabase.from("qc_releases").select("*").order("released_on").order("title").order("number").order("variant_id", { nullsFirst: true }).limit(500),
     // Les estimations et les dates personnelles restent derrière un compte.
     userId ? supabase.from("coming_volumes").select("*").order("qc_date").order("title").order("volume_id").limit(300) : NOTHING,
     userId ? supabase.from("my_next").select("*").order("expected_on", { nullsFirst: false }).order("title").order("edition_id").limit(200) : NOTHING,
     userId ? supabase.from("follow").select("edition_id") : NOTHING,
     userId ? supabase.from("book_order").select("volume_id, variant_id") : NOTHING,
+    loadEditions().catch(() => []),
   ]);
   const error = releases.error ?? coming.error ?? next.error ?? follows.error ?? orders.error;
   if (error) throw error;
   const followed = new Set((follows.data as { edition_id: number }[]).map((f) => f.edition_id));
-  const mine = (coming.data as Coming[]).filter((v) => v.followed || v.qc_date_status === "mine");
+  const filter = readFilter(await searchParams), year = Number(todayInQuebec().slice(0, 4)), filtered = Object.keys(filter).length > 0;
+  const only = <T extends { edition_id: number }>(rows: T[]) => filterRows(rows, cards, filter, year);
+  const ids = new Set([...releases.data!, ...coming.data!, ...next.data!].map((r: { edition_id: number }) => r.edition_id));
+  const mine = only(coming.data as Coming[]).filter((v) => v.followed || v.qc_date_status === "mine");
   const shown = new Set(mine.map((v) => v.volume_id));
   const ordered: Ordered = new Set((orders.data as { volume_id: number; variant_id: number | null }[]).map((o) => keyOf(o.volume_id, o.variant_id)));
-  const all = releases.data as Release[];
+  const all = only(releases.data as Release[]);
   const special = all.filter((r) => r.variant_id && followed.has(r.edition_id));
   const months = [...Map.groupBy(all.filter((r) => !followed.has(r.edition_id) && !shown.has(r.volume_id)), (r) => monthOf(r.released_on))];
-  const waiting = next.data as Next[];
+  const waiting = only(next.data as Next[]);
 
   return (
     <>
@@ -99,8 +106,9 @@ export default async function ComingPage() {
               : <Link className="button-quiet self-start" href="/connexion">Suivre mes séries</Link>}
           </div>
           {all.length > 0 && <Disclosure />}
+          <FilterBar path="/a-venir" cards={cards.filter((c) => ids.has(c.id))} filter={filter} year={year} count={all.length + mine.length + waiting.length} />
         </div>
-        {userId && (
+        {userId && (!filtered || mine.length + special.length > 0) && (
           <section>
             <h2 className="subtitle">Dans tes séries</h2>
             {mine.length > 0 ? <Dated items={mine} ordered={ordered} /> : <p className="mt-2">Aucune date connue pour l&apos;instant.</p>}
@@ -133,7 +141,7 @@ export default async function ComingPage() {
             <Releases items={items} ordered={ordered} />
           </section>
         ))}
-        {all.length === 0 && <p>Aucune sortie annoncée pour l&apos;instant.</p>}
+        {all.length === 0 && mine.length + waiting.length === 0 && <p>{filtered ? "Aucune sortie annoncée avec ces filtres." : "Aucune sortie annoncée pour l'instant."}</p>}
       </main>
     </>
   );

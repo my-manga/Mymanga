@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { InstallHint } from "@/components/app";
 import { Cover } from "@/components/cover";
+import { FilterBar } from "@/components/filter-bar";
 import { Filters } from "@/components/filters";
 import { Header } from "@/components/header";
 import { Shelf } from "@/components/shelf";
+import { loadEditions } from "@/lib/cards";
+import { todayInQuebec } from "@/lib/dates";
+import { filterRows, readFilter } from "@/lib/filter";
 import { formatRanges } from "@/lib/ranges";
 import { requireUser } from "@/lib/supabase/server";
 import { gapsOf } from "@/lib/volume";
@@ -18,11 +22,11 @@ const VIEWS = [["", "Toutes"], ["incompletes", "À compléter"], ["completes", "
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
-export default async function CollectionPage({ searchParams }: { searchParams: Promise<{ voir?: string | string[] }> }) {
+export default async function CollectionPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { supabase } = await requireUser();
-  const { voir } = await searchParams;
+  const params = await searchParams;
   const latest = { ascending: false, nullsFirst: false };
-  const [{ data, error }, loans, wishes, wants, covers, orders] = await Promise.all([
+  const [{ data, error }, loans, wishes, wants, covers, orders, cards] = await Promise.all([
     supabase.from("my_shelf").select("*").order("title").order("edition_id"),
     supabase.from("my_loans").select("copy_id", { count: "exact", head: true }),
     supabase.from("my_wishes").select("volume_id", { count: "exact", head: true }),
@@ -32,6 +36,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
       .order("number", { referencedTable: "cover", ...latest }).limit(3, { referencedTable: "cover" })
       .order("number", { referencedTable: "mine", ...latest }).limit(3, { referencedTable: "mine" }),
     supabase.from("book_order").select("id", { count: "exact", head: true }),
+    loadEditions().catch(() => []),
   ]);
   const failed = error ?? loans.error ?? wishes.error ?? wants.error ?? covers.error ?? orders.error;
   if (failed) throw failed;
@@ -41,8 +46,9 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
   const owned = shelves.reduce((n, s) => n + s.owned.length, 0);
   const lacking = (s: ShelfRow) => gapsOf(s).length;
   const missing = shelves.reduce((n, s) => n + lacking(s), 0);
-  const view = VIEWS.find(([key]) => key === voir)?.[0] ?? "";
-  const shown = shelves.filter((s) => view === "" || (view === "completes") === (s.numbers.length > 0 && lacking(s) === 0));
+  const view = VIEWS.find(([key]) => key === params.voir)?.[0] ?? "";
+  const filter = readFilter(params), year = Number(todayInQuebec().slice(0, 4)), ids = new Set(shelves.map((s) => s.edition_id));
+  const shown = filterRows(shelves, cards, filter, year).filter((s) => view === "" || (view === "completes") === (s.numbers.length > 0 && lacking(s) === 0));
 
   return (
     <>
@@ -88,8 +94,9 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
 
             <section className="mt-8">
               <h2 className="subtitle">Mes séries</h2>
-              <Filters label="Filtrer mes séries" path="/collection" views={VIEWS} current={view} />
-              {shown.length === 0 && <p className="mt-5">{view === "completes" ? "Aucune série complète pour l'instant." : "Rien à compléter : toutes tes séries sont à jour."}</p>}
+              <Filters label="Filtrer mes séries" path="/collection" views={VIEWS} current={view} filter={filter} />
+              <FilterBar path="/collection" cards={cards.filter((c) => ids.has(c.id))} filter={filter} year={year} count={shown.length} kept={view ? { voir: view } : {}} />
+              {shown.length === 0 && <p className="mt-5">{Object.keys(filter).length ? "Aucune de tes séries avec ces filtres." : view === "completes" ? "Aucune série complète pour l'instant." : "Rien à compléter : toutes tes séries sont à jour."}</p>}
               <ul className="mt-5 grid grid-cols-3 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-4 lg:grid-cols-6">
                 {shown.map((s, i) => {
                   const gaps = gapsOf(s);
