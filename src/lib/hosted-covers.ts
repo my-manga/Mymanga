@@ -116,6 +116,20 @@ export const HOSTED_COVERS: ReadonlySet<string> = new Set([
   "9791032711095", // Vigilante - My Hero Academia Illegals 13
   "9791032711873", // Vigilante - My Hero Academia Illegals 14
   "9791032713532", // Vigilante - My Hero Academia Illegals 15
+  "9782505142034", // Death Note - Black Edition 7
+  "9782820341167", // Chainsaw Man 10 (la BnF montre la couverture japonaise)
+  "9782756057538", // Alice in Borderland 7
+  "9782756060309", // Alice in Borderland 8
+  "9782756065441", // Alice in Borderland 9
+  "9782756076904", // Alice in Borderland 13
+  "9782505060482", // Black Butler 17
+  "9782820341266", // Black Clover 29
+  "9782355922824", // Judge 1
+  "9791032712696", // Jujutsu Kaisen 18
+  "9782351429631", // Magi 16
+  "9782351429648", // Magi 17
+  "9782368521021", // Magi 18
+  "9782811618193", // Seven Deadly Sins 7
 ]);
 
 /** Tirages promotionnels, avec un autocollant de prix ou l'image d'un supplément. On montre la couverture du tirage normal. */
