@@ -37,6 +37,9 @@ export function similar(cards: Card[], seriesId: number, max = 6): Match[] {
     .toSorted((a, b) => b.score + size(b.card) - a.score - size(a.card) || a.card.series_id - b.card.series_id).slice(0, max);
 }
 
+/** Séries proches par les genres seulement : celles du même auteur ont leur section. */
+export const inSameSpirit = (cards: Card[], seriesId: number, max = 6) => similar(cards, seriesId, max * 3).filter((m) => !m.author).slice(0, max);
+
 /** Les autres séries des mêmes auteurs : d'abord celles qu'ils ont faites ensemble, puis les plus longues. */
 export function byAuthors(cards: Card[], seriesId: number): Match[] {
   const from = cards.find((c) => c.series_id === seriesId);

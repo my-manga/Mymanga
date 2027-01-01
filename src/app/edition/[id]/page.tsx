@@ -3,6 +3,7 @@ import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { followEdition, toggleNotify, toggleRead, toggleSeriesWish, toggleVolume, unfollowEdition } from "@/app/actions";
+import { AlikeRail } from "@/components/alike-rail";
 import { AuthorLinks, AuthorRail } from "@/components/author-rail";
 import { Chapters, KoboLink } from "@/components/chapters";
 import { Backdrop, Cover } from "@/components/cover";
@@ -12,7 +13,7 @@ import { chaptersAhead } from "@/lib/chapters";
 import { loadCards } from "@/lib/cards";
 import { describeExpected, describeQcDate, todayInQuebec } from "@/lib/dates";
 import { span, statusLabel } from "@/lib/series";
-import { byAuthors, similar } from "@/lib/suggest";
+import { byAuthors, inSameSpirit } from "@/lib/suggest";
 import { viewer } from "@/lib/supabase/server";
 import { KINDS, type Kind } from "@/lib/versions";
 import type { VolumeQc } from "@/lib/types";
@@ -73,7 +74,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
   const cards = await loadCards().catch(() => []); // un extra : la fiche s'affiche sans
   const works = byAuthors(cards, e.series.id);
   const authors = cards.find((c) => c.series_id === e.series.id)?.authors ?? [];
-  const alike = similar(cards, e.series.id, 18).filter((m) => !m.author).slice(0, 6); // ceux du même auteur ont leur section
+  const alike = inSameSpirit(cards, e.series.id);
   const specials = list.filter((v) => v.special).length;
   const variants = (versions.data as unknown as { id: number; name: string; volume: { id: number; number: number | null; label: string | null } }[]).toSorted((a, b) => (a.volume.number ?? 1e6) - (b.volume.number ?? 1e6));
   const wanted = list.filter((v) => !v.owned && !v.ordered && !v.qc?.upcoming);
@@ -118,6 +119,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
             )}
             {about.from_publisher && <p className="mt-2 text-sm text-soft">Résumé du premier tome par l&apos;éditeur, transmis par la Bibliothèque nationale de France.</p>}
           </div>}
+          {alike.length > 0 && <a className="inline-flex min-h-11 items-center font-bold underline underline-offset-4" href="#semblables">Voir des séries semblables</a>}
         </section>
         {userId && <nav aria-label="Que veux-tu faire?" className="grid max-w-md grid-cols-3 rounded-full bg-sheet p-1">
           {([["Mes tomes", "tomes"], ["Ma lecture", "lecture"], ["Fiches", "fiches"]] as const).map(([name, key]) => (
@@ -219,22 +221,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
           </section>
         )}
         <AuthorRail works={works} authors={authors} />
-        {alike.length > 0 && (
-          <section>
-            <h2 className="subtitle">Dans le même esprit</h2>
-            <ul className="rail">
-              {alike.map(({ card, shared }) => (
-                <li key={card.series_id} className="w-28 shrink-0 snap-start sm:w-32">
-                  <Link className="group block" href={`/edition/${card.edition_id}`}>
-                    <Cover volume={card.volume_id} title={card.title} number={1} />
-                    <span className="mt-2 block truncate font-bold group-hover:underline">{card.title}</span>
-                    <span className="block text-sm text-soft">{shared.slice(0, 2).join(", ")}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <AlikeRail works={alike} />
         {!!e.follow?.length && (
           <form action={toggleNotify}>
             <input type="hidden" name="edition" value={e.id} />

@@ -51,3 +51,20 @@ it("valide et convertit les ISBN", () => {
   expect(toIsbn13("2-07-036822-X")).toBe("9782070368228"); // ancien ISBN-10
   for (const bad of ["9782344062815", "2070368229", "0123456789012", "", "abc"]) expect(toIsbn13(bad)).toBeNull();
 });
+
+describe("sortie en France", () => {
+  const p = (published_year: number | null, french_on: string | null = null, french_precision: "day" | "month" | null = french_on ? "day" : null) => ({ published_year, french_on, french_precision });
+  it("dit le jour, le mois ou l'année, sans en inventer plus", async () => {
+    const { frenchRelease } = await import("../src/lib/dates");
+    expect(frenchRelease([p(2018, "2018-10-17")])).toBe("17 octobre 2018");
+    expect(frenchRelease([p(2018, "2018-10-01", "month")])).toBe("octobre 2018");
+    expect(frenchRelease([p(2018)])).toBe("2018");
+    expect(frenchRelease([p(null)])).toBeNull();
+    expect(frenchRelease([])).toBeNull();
+  });
+  it("ne prend pas la date d'une réimpression pour celle de la sortie", async () => {
+    const { frenchRelease } = await import("../src/lib/dates");
+    expect(frenchRelease([p(2003), p(2020, "2020-06-17")])).toBe("2003");
+    expect(frenchRelease([p(2003, "2003-05-07"), p(2020, "2020-06-17")])).toBe("7 mai 2003");
+  });
+});

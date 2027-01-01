@@ -24,6 +24,19 @@ export function describeExpected(date: string, today = todayInQuebec()): string 
 /** « 2026-12-25 » -> « 25 décembre 2026 ». */
 export const formatDay = (day: string) => describeQcDate(day, "confirmed");
 
+export type Printing = { published_year: number | null; french_on: string | null; french_precision: "day" | "month" | null };
+
+/** Sortie en France du premier tirage : le jour, le mois ou l'année, selon ce qu'on sait vraiment. */
+export function frenchRelease(printings: Printing[]): string | null {
+  const years = printings.flatMap((p) => p.published_year ?? []);
+  const first = years.length ? Math.min(...years) : null;
+  // La date d'une réimpression n'est pas celle de la sortie.
+  const known = printings.filter((p) => p.french_on && (first === null || Number(p.french_on.slice(0, 4)) <= first))
+    .toSorted((a, b) => a.french_on!.localeCompare(b.french_on!))[0];
+  if (!known) return first === null ? null : String(first);
+  return describeQcDate(known.french_on, known.french_precision === "month" ? "month" : "confirmed");
+}
+
 /** Date du jour à l'heure du Québec, peu importe où roule le serveur. */
 export const todayInQuebec = (now = new Date()) => now.toLocaleDateString("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" });
 

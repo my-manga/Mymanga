@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { followEdition, giveBack, rateVolume, toggleRead, toggleVolume, toggleWish } from "@/app/actions";
 import { Buy, BuyByTitle, Disclosure, PRICE_SOURCES } from "@/components/buy";
+import { AlikeRail } from "@/components/alike-rail";
 import { AuthorLinks, AuthorRail } from "@/components/author-rail";
 import { Chapters, KoboLink } from "@/components/chapters";
 import { Backdrop, Cover } from "@/components/cover";
@@ -14,9 +15,9 @@ import { Shelf } from "@/components/shelf";
 import { authorsOf } from "@/lib/authors";
 import { loadCards } from "@/lib/cards";
 import { chaptersOf } from "@/lib/chapters";
-import { byAuthors } from "@/lib/suggest";
+import { byAuthors, inSameSpirit } from "@/lib/suggest";
 import { HOSTED_COVERS } from "@/lib/hosted-covers";
-import { describeQcDate, formatDay, monthOf, todayInQuebec } from "@/lib/dates";
+import { describeQcDate, formatDay, frenchRelease, todayInQuebec } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
 import { lacking, neighbours, standing } from "@/lib/volume";
@@ -26,7 +27,7 @@ import { IsbnForm } from "./isbn-form";
 import { LendForm } from "./lend-form";
 import { Versions } from "./versions";
 
-type Isbn = { isbn13: string; published_year: number | null; listed_on: string | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null; summary: string | null; cover_hash: string | null; cover_id: number | null; added_on: string; detailed_at: string | null; cover_tried_at: string | null };
+type Isbn = { isbn13: string; published_year: number | null; french_on: string | null; french_precision: "day" | "month" | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null; summary: string | null; cover_hash: string | null; cover_id: number | null; added_on: string; detailed_at: string | null; cover_tried_at: string | null };
 type Volume = {
   id: number; number: number | null; label: string | null; volume_isbn: Isbn[];
   variant: (Version & { variant_wish?: object[] })[];
@@ -46,7 +47,7 @@ type Props = { params: Promise<{ id: string }> };
 const loadVolume = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by, qc_date, qc_precision, qc_price_cents, qc_from, qc_checked_at${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash, cover_id, added_on, detailed_at, cover_tried_at), edition(id, name, status, publisher(name), series(id, title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
+  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by, qc_date, qc_precision, qc_price_cents, qc_from, qc_checked_at${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, french_on, french_precision, pages, height_cm, authors, min_age, summary, cover_hash, cover_id, added_on, detailed_at, cover_tried_at), edition(id, name, status, publisher(name), series(id, title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, v: data as unknown as Volume };
@@ -118,14 +119,12 @@ export default async function VolumePage({ params }: Props) {
   const fromBnf = source && !HOSTED_COVERS.has(source.isbn13) && !source.cover_hash && !source.cover_id;
   const wished = !!v.wish?.length;
   const authors = authorsOf(edition.series.title, fact("authors") as string[] | null);
-  const listed = fact("listed_on") as string | null;
-  const year = fact("published_year") as number | null;
+  const inFrance = frenchRelease(v.volume_isbn.filter((i) => !v.variant.some((x) => x.isbn13 === i.isbn13)));
+  const inQuebec = date.qc_date_status === "unknown" ? null : describeQcDate(date.qc_date, date.qc_date_status);
   const facts = ([
     ["Auteurs", authors.join(", ")],
     ["Éditeur", edition.publisher.name],
     ["Édition", edition.name !== "Simple" && edition.name],
-    ["Parution en France", listed ? monthOf(listed).toLowerCase() : year],
-    ["Au Québec", date.qc_date_status !== "unknown" && describeQcDate(date.qc_date, date.qc_date_status)],
     ["Pages", fact("pages")],
     ["Format", fact("height_cm") && `${fact("height_cm")} cm de haut`],
     ["Âge conseillé", fact("min_age") && `${fact("min_age")} ans et plus`],
@@ -149,6 +148,10 @@ export default async function VolumePage({ params }: Props) {
           <div>
             <h1 className="title leading-tight">{edition.series.title}, {v.label ?? `tome ${v.number}`}</h1>
             <p className="mt-1 text-lg text-soft">{authors.length ? <AuthorLinks names={authors} /> : edition.publisher.name}</p>
+            <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
+              <div><dt className="text-sm text-soft">Sortie en France</dt><dd className={inFrance ? "font-bold" : "text-soft"}>{inFrance ?? "Date inconnue"}</dd></div>
+              <div><dt className="text-sm text-soft">Sortie au Québec</dt><dd className={inQuebec ? "font-bold" : "text-soft"}>{inQuebec ?? "Date inconnue"}{!inQuebec && userId && <>. <a className="underline underline-offset-4" href="#date-quebec">Ajoute-la</a></>}</dd></div>
+            </dl>
           </div>
 
           <section aria-label="Ta collection" className={`rounded-2xl p-5 ${owned ? "bg-ink text-paper" : "bg-sheet"}`}>
@@ -156,7 +159,6 @@ export default async function VolumePage({ params }: Props) {
             {owned && <p className="mt-1">Ajouté le {dayOf(copies[0]!.created_at)}. {read ? `Lu${read.read_on ? `, noté le ${formatDay(read.read_on)}` : ""}.` : "Pas encore lu."}</p>}
             {(special || copies.length > 1) && <p className="mt-1">{copies.length > 1 ? "Tes exemplaires" : "Ton exemplaire"} : {listNames(copies.map(nameOfCopy))}.</p>}
             {!owned && read && <p className="mt-1">Tu l&apos;as déjà lu.</p>}
-            {!owned && date.qc_date_status !== "unknown" && <p className="mt-1">Au Québec : {describeQcDate(date.qc_date, date.qc_date_status)}</p>}
             {orders.length > 0 && <div className="mt-3 space-y-5">{orders.map((o) => <OrderCard key={o.id} order={o} volume={v.id} edition={edition.id} name={o.variant_id ? versionOf(o.variant_id)?.name : null} label={title} ask />)}</div>}
             <div className="mt-4 flex flex-wrap gap-2">
               {waiting ? null : special || copies.length > 1 ? <a className="button-quiet text-ink" href="#versions">Changer ou retirer</a> : <form action={toggleVolume}>
@@ -271,6 +273,7 @@ export default async function VolumePage({ params }: Props) {
           </section>}
 
           <AuthorRail works={byAuthors(cards, edition.series.id)} authors={cards.find((c) => c.series_id === edition.series.id)?.authors ?? authors} />
+          <AlikeRail works={inSameSpirit(cards, edition.series.id)} />
 
           <section>
             <h2 className="subtitle">Le livre</h2>
@@ -295,7 +298,7 @@ export default async function VolumePage({ params }: Props) {
             </section>
           )}
 
-          {userId && date.qc_date_status !== "confirmed" && <section>
+          {userId && date.qc_date_status !== "confirmed" && <section id="date-quebec" className="scroll-mt-20">
             <h2 className="subtitle">Date de sortie au Québec</h2>
             <DateForm volume={v.id} date={date.qc_date_status === "mine" ? date.qc_date : null} />
           </section>}
