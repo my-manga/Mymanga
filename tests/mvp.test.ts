@@ -93,6 +93,10 @@ describe("base de données du MVP", () => {
     expect(await due()).toEqual([["alice@example.com", [5]]]); // ni le 6 (avant le oui), ni le 7 (futur), ni le 8 (au mois près)
     await rows("update alert_setting set consented_at = now() - interval '10 days'");
     expect(await due()).toEqual([["alice@example.com", [5, 6]]]);
+    await rows("update release_date r set released_on = (r.released_on - interval '1 month')::date from volume v where v.id = r.volume_id and v.number = 8");
+    await rows("update alert_setting set consented_at = now() - interval '40 days'");
+    expect(await due()).toEqual([["alice@example.com", [5, 6, 8]]]); // le mois du 8 est fini
+    await rows("update release_date r set released_on = (r.released_on + interval '1 month')::date from volume v where v.id = r.volume_id and v.number = 8");
     await rows(`select mark_alerts_sent('${ALICE}', array(select id from volume where number in (5, 6)))`);
     expect(await due()).toEqual([]);
     await rows("delete from alert_sent");

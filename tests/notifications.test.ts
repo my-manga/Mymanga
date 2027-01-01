@@ -47,6 +47,7 @@ describe("texte", () => {
   it("mène au tome quand il est seul, aux alertes sinon", () => {
     expect(messageOf([news(115)])).toMatchObject({ title: "One Piece, tome 115", body: "Sorti au Québec le 5 janvier 2027", url: "/tome/115" });
     expect(messageOf([news(1), news(2), news(3), news(4)])).toMatchObject({ title: "4 nouveautés dans tes séries", url: "/alertes", body: expect.stringMatching(/tome 3\net 1 de plus$/) });
+    expect(messageOf([news(23, { qc_date: "2026-12-01", qc_date_status: "month" })]).body).toBe("Prévu au Québec en décembre 2026, jour exact inconnu");
     expect(messageOf([])).toMatchObject({ url: "/alertes", tag: "bienvenue" });
   });
   it("reconnaît l'appareil, même un iPad qui se dit Mac", () => {

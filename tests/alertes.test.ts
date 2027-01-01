@@ -68,6 +68,24 @@ describe("alertes", () => {
     await t.as("authenticated", ALICE);
     expect((await alerts()).find((a) => a[0] === 3)).toEqual([3, "date", true]);
   });
+  it("annonce une seule fois un tome connu au mois, même si le jour arrive ensuite", async () => {
+    const one = async () => (await rows("select kind, qc_date_status s, fresh from my_alerts where number = 1"))[0];
+    await t.as("postgres");
+    await rows(`insert into release_date (volume_id, territory, source_id, released_on, precision, dated_at) select v.id, 'QC', s.id, (date_trunc('month', ${day(0)}) - interval '1 month')::date, 'month', now() - interval '60 days' from volume v, source s where v.number = 1 and s.name = 'Test'`);
+    await t.as("authenticated", ALICE);
+    expect(await one()).toEqual({ kind: "sorti", s: "month", fresh: false }); // fini avant ma dernière visite
+    await rows("update alert_seen set seen_at = '-infinity'");
+    expect((await one())!.fresh).toBe(true);
+    await rows("update alert_seen set seen_at = now() - interval '1 second'");
+    await t.as("postgres");
+    await rows("insert into source (name, kind) values ('Librairie', 'partner')");
+    await rows(`insert into release_date (volume_id, territory, source_id, released_on) select v.id, 'QC', s.id, (date_trunc('month', ${day(0)}) - interval '5 days')::date from volume v, source s where v.number = 1 and s.name = 'Librairie'`);
+    await t.as("authenticated", ALICE);
+    expect(await one()).toEqual({ kind: "sorti", s: "announced", fresh: false });
+    await t.as("postgres");
+    await rows("delete from release_date r using volume v where v.id = r.volume_id and v.number = 1");
+    await t.as("authenticated", ALICE);
+  });
   it("oublie un tome acheté et une série coupée, et reste privée", async () => {
     await rows(`insert into copy (user_id, volume_id) select '${ALICE}', id from volume where number = 2`);
     expect((await alerts()).map((a) => a[0])).toEqual([3, 5]);
