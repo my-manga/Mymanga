@@ -3,6 +3,7 @@ import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { followEdition, toggleNotify, toggleRead, toggleSeriesWish, toggleVolume, unfollowEdition } from "@/app/actions";
+import { AuthorLinks, AuthorRail } from "@/components/author-rail";
 import { Chapters, KoboLink } from "@/components/chapters";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
@@ -11,7 +12,7 @@ import { chaptersAhead } from "@/lib/chapters";
 import { loadCards } from "@/lib/cards";
 import { describeExpected, describeQcDate, todayInQuebec } from "@/lib/dates";
 import { span, statusLabel } from "@/lib/series";
-import { similar } from "@/lib/suggest";
+import { byAuthors, similar } from "@/lib/suggest";
 import { viewer } from "@/lib/supabase/server";
 import { KINDS, type Kind } from "@/lib/versions";
 import type { VolumeQc } from "@/lib/types";
@@ -66,10 +67,13 @@ export default async function EditionPage({ params, searchParams }: Props) {
     ["Type", e.series.audience],
     ["Genres", e.series.genres.join(", ")],
     ["Parution", status],
-    [`Parution ${e.series.origin ? "en Corée du Sud" : "au Japon"}`, span(e.series.started, e.series.ended, !e.series.ended)],
+    [`Parution ${e.series.origin === "Corée du Sud" ? "en Corée du Sud" : "au Japon"}`, e.series.origin !== "France" ? span(e.series.started, e.series.ended, !e.series.ended) : null],
     ["En français", span(about?.first_year ?? null, about?.last_year ?? null, status === "En cours")],
   ] as [string, string | null][]).filter(([, value]) => value);
-  const alike = similar(await loadCards().catch(() => []), e.series.id); // un extra : la fiche s'affiche sans
+  const cards = await loadCards().catch(() => []); // un extra : la fiche s'affiche sans
+  const works = byAuthors(cards, e.series.id);
+  const authors = cards.find((c) => c.series_id === e.series.id)?.authors ?? [];
+  const alike = similar(cards, e.series.id, 18).filter((m) => !m.author).slice(0, 6); // ceux du même auteur ont leur section
   const specials = list.filter((v) => v.special).length;
   const variants = (versions.data as unknown as { id: number; name: string; volume: { id: number; number: number | null; label: string | null } }[]).toSorted((a, b) => (a.volume.number ?? 1e6) - (b.volume.number ?? 1e6));
   const wanted = list.filter((v) => !v.owned && !v.ordered && !v.qc?.upcoming);
@@ -93,6 +97,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
           <div className="min-w-0 flex-1">
             <h1 className="title leading-tight">{e.series.title}</h1>
             <p className="mt-1 text-soft">{e.publisher.name}{e.name !== "Simple" && `, édition ${e.name}`}</p>
+            {authors.length > 0 && <p className="mt-1"><AuthorLinks names={authors} /></p>}
             {!userId ? <p className="mt-3 sm:text-lg">{list.length} tome{list.length > 1 && "s"} en français au catalogue.</p> : <><p className="mt-3 mb-3 sm:text-lg">Tu as {list.filter((v) => v.owned).length} des {list.length} tomes au catalogue{specials > 0 && `, dont ${specials} en version spéciale`}{list.some((v) => v.ordered) && `, plus ${list.filter((v) => v.ordered).length} en commande`}{list.some((v) => v.read) && ` et tu en as lu ${list.filter((v) => v.read).length}`}.</p>
             <Shelf numbers={numbered.map((v) => v.number!)} owned={numbered.filter((v) => v.owned).map((v) => v.number!)} upcoming={numbered.filter((v) => v.qc?.upcoming || v.ordered).map((v) => v.number!)} /></>}
           </div>
@@ -213,16 +218,17 @@ export default async function EditionPage({ params, searchParams }: Props) {
             <NextVolumeForm edition={e.id} number={next} />
           </section>
         )}
+        <AuthorRail works={works} authors={authors} />
         {alike.length > 0 && (
           <section>
             <h2 className="subtitle">Dans le même esprit</h2>
             <ul className="rail">
-              {alike.map(({ card, author, shared }) => (
+              {alike.map(({ card, shared }) => (
                 <li key={card.series_id} className="w-28 shrink-0 snap-start sm:w-32">
                   <Link className="group block" href={`/edition/${card.edition_id}`}>
                     <Cover volume={card.volume_id} title={card.title} number={1} />
                     <span className="mt-2 block truncate font-bold group-hover:underline">{card.title}</span>
-                    <span className="block text-sm text-soft">{author ? "Même auteur" : shared.slice(0, 2).join(", ")}</span>
+                    <span className="block text-sm text-soft">{shared.slice(0, 2).join(", ")}</span>
                   </Link>
                 </li>
               ))}

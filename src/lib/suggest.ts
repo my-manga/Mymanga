@@ -1,4 +1,4 @@
-import { searchKey } from "./text";
+import { nameKey } from "./authors";
 
 export type Card = { series_id: number; title: string; audience: string | null; genres: string[]; editions: number[]; edition_id: number; volumes: number; volume_id: number | null; isbn13: string | null; authors: string[] };
 export type Match = { card: Card; score: number; shared: string[]; author: string | null };
@@ -11,7 +11,6 @@ function rarity(cards: Card[]) {
   return (g: string) => Math.log(1 + cards.length / (count.get(g) ?? 1));
 }
 const sum = (genres: string[], weight: (g: string) => number) => genres.reduce((n, g) => n + weight(g), 0);
-const nameKey = (name: string) => searchKey(name).split(" ").sort().join(" ");
 
 function compare(a: Card, b: Card, weight: (g: string) => number): Match {
   const shared = a.genres.filter((g) => b.genres.includes(g)).toSorted((x, y) => weight(y) - weight(x));
@@ -36,6 +35,17 @@ export function similar(cards: Card[], seriesId: number, max = 6): Match[] {
   const weight = rarity(cards);
   return cards.filter((c) => c !== from && startsHere(c)).map((c) => compare(from, c, weight)).filter((m) => m.score >= 0.3)
     .toSorted((a, b) => b.score + size(b.card) - a.score - size(a.card) || a.card.series_id - b.card.series_id).slice(0, max);
+}
+
+/** Les autres séries des mêmes auteurs : d'abord celles qu'ils ont faites ensemble, puis les plus longues. */
+export function byAuthors(cards: Card[], seriesId: number): Match[] {
+  const from = cards.find((c) => c.series_id === seriesId);
+  if (!from) return [];
+  const keys = new Set(from.authors.map(nameKey));
+  return cards.filter((c) => c !== from && startsHere(c)).map((c) => {
+    const common = c.authors.filter((a) => keys.has(nameKey(a)));
+    return { card: c, score: common.length, shared: [], author: common[0] ?? null };
+  }).filter((m) => m.score).toSorted((a, b) => b.score - a.score || b.card.volumes - a.card.volumes || a.card.series_id - b.card.series_id);
 }
 
 /** Ce que je suis, et à quel point j'aime : mes étoiles d'abord, sinon le nombre de tomes que j'ai. */

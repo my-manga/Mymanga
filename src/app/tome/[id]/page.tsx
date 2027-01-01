@@ -4,13 +4,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { followEdition, giveBack, rateVolume, toggleRead, toggleVolume, toggleWish } from "@/app/actions";
 import { Buy, BuyByTitle, Disclosure, PRICE_SOURCES } from "@/components/buy";
+import { AuthorLinks, AuthorRail } from "@/components/author-rail";
 import { Chapters, KoboLink } from "@/components/chapters";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Offer } from "@/components/offer";
 import { OrderButton, OrderCard, type Order } from "@/components/order";
 import { Shelf } from "@/components/shelf";
+import { authorsOf } from "@/lib/authors";
+import { loadCards } from "@/lib/cards";
 import { chaptersOf } from "@/lib/chapters";
+import { byAuthors } from "@/lib/suggest";
 import { HOSTED_COVERS } from "@/lib/hosted-covers";
 import { describeQcDate, formatDay, monthOf, todayInQuebec } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
@@ -27,7 +31,7 @@ type Volume = {
   id: number; number: number | null; label: string | null; volume_isbn: Isbn[];
   variant: (Version & { variant_wish?: object[] })[];
   copy?: { id: number; variant_id: number | null; lent_to: string | null; lent_on: string | null; created_at: string }[]; reading?: { read_on: string | null }[]; rating?: { stars: number }[]; wish?: object[]; book_order?: (Order & { variant_id: number | null })[];
-  edition: { id: number; name: string; status: string; publisher: { name: string }; series: { title: string }; follow?: object[] };
+  edition: { id: number; name: string; status: string; publisher: { name: string }; series: { id: number; title: string }; follow?: object[] };
   offer: { price_cents: number | null; url: string; checked_at: string; retailer: { name: string } }[];
 };
 type Sibling = { id: number; number: number | null; label: string | null; copy?: object[]; book_order?: object[]; volume_isbn: { published_year: number | null }[] };
@@ -42,7 +46,7 @@ type Props = { params: Promise<{ id: string }> };
 const loadVolume = cache(async (id: string) => {
   if (!/^\d{1,15}$/.test(id)) notFound();
   const { supabase, userId } = await viewer();
-  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by, qc_date, qc_precision, qc_price_cents, qc_from, qc_checked_at${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash, cover_id, added_on, detailed_at, cover_tried_at), edition(id, name, status, publisher(name), series(title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
+  const { data, error } = await supabase.from("volume").select(`id, number, label${userId ? PRIVATE : ""}, variant(id, name, kind, isbn13, contents, published_year, list_price_eur, proposed_by, qc_date, qc_precision, qc_price_cents, qc_from, qc_checked_at${userId ? ", variant_wish(created_at)" : ""}), volume_isbn(isbn13, published_year, listed_on, pages, height_cm, authors, min_age, summary, cover_hash, cover_id, added_on, detailed_at, cover_tried_at), edition(id, name, status, publisher(name), series(id, title)${userId ? ", follow(edition_id)" : ""}), offer(price_cents, url, checked_at, retailer(name))`).eq("id", id).order("published_year", { referencedTable: "variant" }).order("id", { referencedTable: "variant" }).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
   return { supabase, userId, v: data as unknown as Volume };
@@ -61,11 +65,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function VolumePage({ params }: Props) {
   const { id } = await params;
   const { supabase, userId, v } = await loadVolume(id);
-  const [qc, best, all, ahead] = await Promise.all([
+  const [qc, best, all, ahead, cards] = await Promise.all([
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("volume_id", id).maybeSingle(),
     supabase.from("best_isbn").select("isbn13").eq("volume_id", id).maybeSingle(),
     supabase.from("volume").select(`id, number, label${userId ? ", copy(id), book_order(id)" : ""}, volume_isbn(published_year)`).eq("edition_id", v.edition.id).order("number").order("id"),
     supabase.from("volume_qc").select("volume_id").eq("edition_id", v.edition.id).eq("upcoming", true),
+    loadCards().catch(() => []), // un extra : la fiche s'affiche sans
   ]);
   const error = qc.error ?? best.error ?? all.error ?? ahead.error;
   if (error) throw error;
@@ -112,11 +117,11 @@ export default async function VolumePage({ params }: Props) {
   const seen_at = source && (source.cover_tried_at ? dayOf(source.cover_tried_at) : formatDay(source.added_on));
   const fromBnf = source && !HOSTED_COVERS.has(source.isbn13) && !source.cover_hash && !source.cover_id;
   const wished = !!v.wish?.length;
-  const authors = fact("authors") as string[] | null;
+  const authors = authorsOf(edition.series.title, fact("authors") as string[] | null);
   const listed = fact("listed_on") as string | null;
   const year = fact("published_year") as number | null;
   const facts = ([
-    ["Auteurs", authors?.join(", ")],
+    ["Auteurs", authors.join(", ")],
     ["Éditeur", edition.publisher.name],
     ["Édition", edition.name !== "Simple" && edition.name],
     ["Parution en France", listed ? monthOf(listed).toLowerCase() : year],
@@ -143,7 +148,7 @@ export default async function VolumePage({ params }: Props) {
         <div className="mt-6 min-w-0 space-y-9 md:mt-0">
           <div>
             <h1 className="title leading-tight">{edition.series.title}, {v.label ?? `tome ${v.number}`}</h1>
-            <p className="mt-1 text-lg text-soft">{authors ? authors.join(", ") : edition.publisher.name}</p>
+            <p className="mt-1 text-lg text-soft">{authors.length ? <AuthorLinks names={authors} /> : edition.publisher.name}</p>
           </div>
 
           <section aria-label="Ta collection" className={`rounded-2xl p-5 ${owned ? "bg-ink text-paper" : "bg-sheet"}`}>
@@ -264,6 +269,8 @@ export default async function VolumePage({ params }: Props) {
               ))}
             </ul>
           </section>}
+
+          <AuthorRail works={byAuthors(cards, edition.series.id)} authors={cards.find((c) => c.series_id === edition.series.id)?.authors ?? authors} />
 
           <section>
             <h2 className="subtitle">Le livre</h2>
