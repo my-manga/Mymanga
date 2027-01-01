@@ -1,12 +1,17 @@
 import { readdirSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import { GET } from "../src/app/couverture/[taille]/[tome]/route";
-import { HOSTED_COVERS } from "../src/lib/hosted-covers";
+import { HOSTED_COVERS, HOSTED_VOLUMES } from "../src/lib/hosted-covers";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it("a un fichier pour chaque couverture hébergée, et l'inverse", () => {
-  expect(readdirSync("public/couvertures").sort()).toEqual([...HOSTED_COVERS].map((isbn) => `${isbn}.webp`).sort());
+  expect(readdirSync("public/couvertures").sort()).toEqual([...[...HOSTED_COVERS].map((isbn) => `${isbn}.webp`), ...[...HOSTED_VOLUMES].map((id) => `tome-${id}.webp`)].sort());
+});
+
+it("montre l'image d'un tome sans ISBN, sans interroger la base", async () => {
+  const res = await GET(new Request("http://x"), { params: Promise.resolve({ taille: "petite", tome: "2941-2942" }) });
+  expect([res.status, res.headers.get("location")]).toEqual([307, "/couvertures/tome-2941.webp"]);
 });
 
 it("trouve la couverture d'un tome qui vient de recevoir son ISBN, malgré la copie gardée", async () => {

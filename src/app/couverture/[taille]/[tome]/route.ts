@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { HOSTED_COVERS, PROMO_COVERS } from "@/lib/hosted-covers";
+import { HOSTED_COVERS, HOSTED_VOLUMES, PROMO_COVERS } from "@/lib/hosted-covers";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 const SIZES: Record<string, string> = { petite: "largeur=240&hauteur=360", grande: "largeur=600&hauteur=900" };
@@ -28,6 +28,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
   if (!size || !/^(v\d{1,15}|\d{1,15})(-\d{1,15}){0,3}$/.test(tome)) return new Response(null, { status: 404 });
   const ids = tome.split("-");
   const version = ids[0]!.startsWith("v") ? ids.shift()!.slice(1) : null;
+  const here = (file: string) => new Response(null, { status: 307, headers: { Location: `/couvertures/${file}.webp`, "Cache-Control": `public, max-age=${DAY}, s-maxage=${DAY}` } });
+  if (!version && HOSTED_VOLUMES.has(ids[0]!)) return here(`tome-${ids[0]}`);
   const { url, key } = supabaseEnv();
   const connect = (lookup: RequestInit) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, ...lookup }) } });
   const isbns = (from: ReturnType<typeof connect>) => from.from("volume_isbn").select("isbn13, volume_id, cover_hash, cover_id").in("volume_id", ids).order("published_year", { ascending: false, nullsFirst: false }).limit(12);
@@ -50,7 +52,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
   const own = special.data!.find((x) => String(x.id) === version)?.isbn13;
   // Le premier tome demandé passe avant les autres : son image hébergée ici évite de chercher ailleurs.
   const hosted = books.find((b) => b.volume_id === books[0]?.volume_id && HOSTED_COVERS.has(b.isbn13));
-  if (hosted && !own) return new Response(null, { status: 307, headers: { Location: `/couvertures/${hosted.isbn13}.webp`, "Cache-Control": `public, max-age=${DAY}, s-maxage=${DAY}` } });
+  if (hosted && !own) return here(hosted.isbn13);
   // Une adresse chez Inventaire veut dire que la BnF n'a pas l'image : inutile de la lui redemander.
   const sources = [
     ...(own ? [`${BNF}?EAN=${own}&couverture=1&taille=originale&${size}`] : []),
