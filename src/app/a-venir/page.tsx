@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Buy, Disclosure } from "@/components/buy";
 import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
+import { OrderButton } from "@/components/order";
 import { ShareLink } from "@/components/share-link";
 import { describeExpected, describeQcDate, monthOf, type QcDateStatus } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
@@ -12,11 +13,16 @@ const TITLE = "Sorties manga au Québec, mois par mois";
 const DESCRIPTION = "Les prochains mangas en français attendus au Québec : date, prix et liens pour les acheter dans une librairie d'ici.";
 export const metadata: Metadata = { title: TITLE, description: DESCRIPTION, alternates: { canonical: "/a-venir" }, openGraph: { siteName: "MyManga", locale: "fr_CA", type: "website", title: TITLE, description: DESCRIPTION, images: { url: "/opengraph-image", width: 1200, height: 630 } } };
 
-type Coming = { volume_id: number; title: string; edition_name: string; number: number | null; label: string | null; qc_date: string; qc_date_status: QcDateStatus; isbn13: string | null; owned: boolean; followed: boolean };
+type Coming = { volume_id: number; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; qc_date: string; qc_date_status: QcDateStatus; isbn13: string | null; owned: boolean; followed: boolean };
 type Release = { volume_id: number; variant_id: number | null; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; variant_name: string | null; isbn13: string | null; released_on: string; precision: "day" | "month"; date_from: string; price_cents: number | null; price_from: string | null };
 type Next = { edition_id: number; title: string; edition_name: string; last_volume: number; number: number; expected_on: string | null };
 
-function Dated({ items }: { items: Coming[] }) {
+/** Commandes en attente, par tome et par version. */
+type Ordered = Set<string>;
+const keyOf = (volume: number, variant: number | null = null) => `${volume}-${variant ?? ""}`;
+const Waiting = () => <p><Link className="inline-flex min-h-11 items-center font-bold underline underline-offset-4" href="/commandes">Commandé</Link></p>;
+
+function Dated({ items, ordered }: { items: Coming[]; ordered: Ordered }) {
   return (
     <ul className="rows">
       {items.map((v) => (
@@ -26,7 +32,10 @@ function Dated({ items }: { items: Coming[] }) {
             <p className="font-bold text-next">{describeQcDate(v.qc_date, v.qc_date_status)}</p>
             <h3 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/tome/${v.volume_id}`}>{v.title}, {v.label ?? `tome ${v.number}`}</Link></h3>
             {v.edition_name !== "Simple" && <p className="text-soft">Édition {v.edition_name}</p>}
-            {v.isbn13 && !v.owned && <Buy isbn={v.isbn13} />}
+            {v.owned ? null : ordered.has(keyOf(v.volume_id)) ? <Waiting /> : <>
+              {v.isbn13 && <Buy isbn={v.isbn13} />}
+              <div className="mt-2"><OrderButton volume={v.volume_id} edition={v.edition_id} label={`${v.title}, ${v.label ?? `tome ${v.number}`}`} /></div>
+            </>}
           </div>
         </li>
       ))}
@@ -34,7 +43,7 @@ function Dated({ items }: { items: Coming[] }) {
   );
 }
 
-function Releases({ items }: { items: Release[] }) {
+function Releases({ items, ordered }: { items: Release[]; ordered: Ordered }) {
   return (
     <ul className="rows">
       {items.map((r) => (
@@ -45,7 +54,7 @@ function Releases({ items }: { items: Release[] }) {
             <h3 className="text-lg font-bold"><Link className="underline-offset-4 hover:underline" href={`/tome/${r.volume_id}`}>{r.title}, {r.label ?? `tome ${r.number}`}</Link></h3>
             {r.edition_name !== "Simple" && <p className="text-soft">Édition {r.edition_name}</p>}
             {r.variant_name && <p className="text-soft">{r.variant_name}</p>}
-            {r.isbn13 && <Buy isbn={r.isbn13} cents={r.price_cents} from={r.price_from} />}
+            {ordered.has(keyOf(r.volume_id, r.variant_id)) ? <Waiting /> : r.isbn13 && <Buy isbn={r.isbn13} cents={r.price_cents} from={r.price_from} />}
           </div>
         </li>
       ))}
@@ -57,18 +66,20 @@ const NOTHING = { data: [], error: null };
 
 export default async function ComingPage() {
   const { supabase, userId } = await viewer();
-  const [releases, coming, next, follows] = await Promise.all([
+  const [releases, coming, next, follows, orders] = await Promise.all([
     supabase.from("qc_releases").select("*").order("released_on").order("title").order("number").order("variant_id", { nullsFirst: true }).limit(500),
     // Les estimations et les dates personnelles restent derrière un compte.
     userId ? supabase.from("coming_volumes").select("*").order("qc_date").order("title").order("volume_id").limit(300) : NOTHING,
     userId ? supabase.from("my_next").select("*").order("expected_on", { nullsFirst: false }).order("title").order("edition_id").limit(200) : NOTHING,
     userId ? supabase.from("follow").select("edition_id") : NOTHING,
+    userId ? supabase.from("book_order").select("volume_id, variant_id") : NOTHING,
   ]);
-  const error = releases.error ?? coming.error ?? next.error ?? follows.error;
+  const error = releases.error ?? coming.error ?? next.error ?? follows.error ?? orders.error;
   if (error) throw error;
   const followed = new Set((follows.data as { edition_id: number }[]).map((f) => f.edition_id));
   const mine = (coming.data as Coming[]).filter((v) => v.followed || v.qc_date_status === "mine");
   const shown = new Set(mine.map((v) => v.volume_id));
+  const ordered: Ordered = new Set((orders.data as { volume_id: number; variant_id: number | null }[]).map((o) => keyOf(o.volume_id, o.variant_id)));
   const all = releases.data as Release[];
   const special = all.filter((r) => r.variant_id && followed.has(r.edition_id));
   const months = [...Map.groupBy(all.filter((r) => !followed.has(r.edition_id) && !shown.has(r.volume_id)), (r) => monthOf(r.released_on))];
@@ -92,8 +103,8 @@ export default async function ComingPage() {
         {userId && (
           <section>
             <h2 className="subtitle">Dans tes séries</h2>
-            {mine.length > 0 ? <Dated items={mine} /> : <p className="mt-2">Aucune date connue pour l&apos;instant.</p>}
-            {special.length > 0 && <><h3 className="mt-6 font-bold">Leurs éditions spéciales</h3><Releases items={special} /></>}
+            {mine.length > 0 ? <Dated items={mine} ordered={ordered} /> : <p className="mt-2">Aucune date connue pour l&apos;instant.</p>}
+            {special.length > 0 && <><h3 className="mt-6 font-bold">Leurs éditions spéciales</h3><Releases items={special} ordered={ordered} /></>}
           </section>
         )}
         {waiting.length > 0 && (
@@ -119,7 +130,7 @@ export default async function ComingPage() {
         {months.map(([month, items]) => (
           <section key={month}>
             <h2 className="subtitle">{month}</h2>
-            <Releases items={items} />
+            <Releases items={items} ordered={ordered} />
           </section>
         ))}
         {all.length === 0 && <p>Aucune sortie annoncée pour l&apos;instant.</p>}

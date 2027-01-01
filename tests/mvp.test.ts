@@ -12,12 +12,12 @@ import { ALICE, BOB, testDb } from "./helpers";
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
 describe("CSV de collection", () => {
-  const shelf = { edition_id: 1, title: "L'Attaque, \"spécial\"", edition_name: "Simple", publisher: "Pika", status: "ongoing", numbers: range(1, 10), owned: [1, 2, 3, 5], upcoming: [10], read: [1, 2] };
+  const shelf = { edition_id: 1, title: "L'Attaque, \"spécial\"", edition_name: "Simple", publisher: "Pika", status: "ongoing", numbers: range(1, 10), owned: [1, 2, 3, 5], upcoming: [10], read: [1, 2], ordered: [9] };
   it("se réimporte tel quel", () => {
     const csv = collectionToCsv([shelf]);
     expect(csv).toContain('"1 à 3, 5"');
-    expect(csv.trimEnd().split(/\r?\n/).at(-1)).toMatch(/,"?1(, | à )2"?,,,,$/);
-    expect(csv).toContain("4, 6 à 9"); // le tome à venir n'est pas manquant
+    expect(csv.trimEnd().split(/\r?\n/).at(-1)).toMatch(/,"?1(, | à )2"?,,,,,$/);
+    expect(csv).toContain("4, 6 à 8"); // ni le tome à venir ni le tome commandé ne manquent
     const { entries, problems } = parseCollection(csv);
     expect(problems).toEqual([]);
     expect(entries[0]!.ranges).toEqual([{ from: 1, to: 3 }, { from: 5, to: 5 }]);
@@ -28,8 +28,8 @@ describe("CSV de collection", () => {
       { kind: "wish", text: "", number: 7, label: null, edition: at(1, shelf.title) }, { kind: "wish", text: "", number: 4, label: null, edition: at(1, shelf.title) },
       { kind: "loan", text: "prêté à Marc le 2026-12-01", number: 2, label: null, edition: at(1, shelf.title) }, { kind: "rating", text: "4 sur 5", number: 1, label: null, edition: at(1, shelf.title) },
       { kind: "wish", text: "", number: null, label: "=1+1", edition: at(2, "Nana") }]);
-    expect(csv).toContain(',"4, 7",2 (prêté à Marc le 2026-12-01),1 (4 sur 5)');
-    expect(csv).toContain("Nana,Kana,Simple,,,,,'=1+1,,");
+    expect(csv).toContain(',"4, 7",,2 (prêté à Marc le 2026-12-01),1 (4 sur 5)');
+    expect(csv).toContain("Nana,Kana,Simple,,,,,'=1+1,,,");
     expect(parseCollection(csv).entries).toHaveLength(1);
   });
   it("lit le point-virgule d'Excel et signale les lignes fautives", () => {

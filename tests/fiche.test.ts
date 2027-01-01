@@ -73,6 +73,8 @@ describe("place du tome dans la série", () => {
     expect(say(13)).toBe("C'est le prochain de ta série");
     expect(say(20)).toBe("Un des 21 tomes qui te manquent");
     expect(say(13, { series: series.map((s) => ({ ...s, upcoming: s.id > 13 })) })).toBe("C'est le seul qui te manque"); // un tome à venir ne manque pas
+    expect(say(20, { ordered: true, upcoming: true })).toBe("Tu l'as déjà commandé");
+    expect(say(20, { series: series.map((s) => ({ ...s, ordered: s.id === 13 })) })).toBe("Un des 20 tomes qui te manquent");
     expect(say(1, { series: series.map((s) => ({ ...s, owned: false })) })).toBe("Commence la série ici");
     expect(say(33, { series: series.map((s) => ({ ...s, owned: s.id !== 33 })) })).toBe("C'est le seul qui te manque");
     expect(say(5, { volume: { id: 5, number: 5, copy: [{ lent_to: "Léa" }] } })).toBe("Prêté à Léa");

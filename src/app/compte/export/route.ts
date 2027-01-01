@@ -19,17 +19,19 @@ async function everything<T>(page: (from: number, to: number) => Page): Promise<
 
 export async function GET() {
   const { supabase, userId } = await requireUser();
-  const [shelves, special, wishes, specialWishes, loans, ratings] = await Promise.all([
+  const [shelves, special, wishes, specialWishes, loans, ratings, orders] = await Promise.all([
     everything<Shelf>((a, b) => supabase.from("my_shelf").select("*").order("title").order("edition_id").range(a, b)),
     everything<{ variant: { name: string }; volume: { edition_id: number; number: number | null } }>((a, b) => supabase.from("copy").select("variant!inner(name), volume(edition_id, number)").eq("user_id", userId).order("volume_id").order("id").range(a, b)),
     everything<At>((a, b) => supabase.from("wish").select(VOLUME).eq("user_id", userId).order("volume_id").range(a, b)),
     everything<{ variant: { name: string } & At }>((a, b) => supabase.from("variant_wish").select(`variant!inner(name, ${VOLUME})`).eq("user_id", userId).order("variant_id").range(a, b)),
     everything<At & { lent_to: string; lent_on: string }>((a, b) => supabase.from("copy").select(`lent_to, lent_on, ${VOLUME}`).eq("user_id", userId).not("lent_to", "is", null).order("id").range(a, b)),
     everything<At & { stars: number }>((a, b) => supabase.from("rating").select(`stars, ${VOLUME}`).eq("user_id", userId).order("volume_id").range(a, b)),
+    everything<At & { ordered_on: string; note: string | null; variant: { name: string } | null }>((a, b) => supabase.from("book_order").select(`ordered_on, note, variant(name), ${VOLUME}`).eq("user_id", userId).order("id").range(a, b)),
   ]);
   const extras: Extra[] = [
     ...wishes.map((w) => ({ kind: "wish" as const, text: "", ...w.volume })),
     ...specialWishes.map((w) => ({ kind: "wish" as const, text: w.variant.name, ...w.variant.volume })),
+    ...orders.map((o) => ({ kind: "order" as const, text: [o.variant?.name, `le ${o.ordered_on}`, o.note].filter(Boolean).join(", "), ...o.volume })),
     ...loans.map((l) => ({ kind: "loan" as const, text: `prêté à ${l.lent_to} le ${l.lent_on}`, ...l.volume })),
     ...ratings.map((r) => ({ kind: "rating" as const, text: `${r.stars} sur 5`, ...r.volume })),
   ];

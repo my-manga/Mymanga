@@ -15,8 +15,12 @@ export default async function NewPage({ searchParams }: { searchParams: Promise<
   const { supabase, userId } = await viewer();
   const view = userId && (await searchParams).voir === "mes-series" ? "mes-series" : "";
   const query = supabase.from(userId ? "new_volumes" : "new_releases").select("*");
-  const { data, error } = await (view ? query.eq("followed", true) : query).order("seen_on", { ascending: false }).order("title").order("volume_id").limit(300);
-  if (error) throw error;
+  const [{ data, error }, orders] = await Promise.all([
+    (view ? query.eq("followed", true) : query).order("seen_on", { ascending: false }).order("title").order("volume_id").limit(300),
+    userId ? supabase.from("book_order").select("volume_id") : { data: [], error: null },
+  ]);
+  if (error ?? orders.error) throw error ?? orders.error;
+  const ordered = new Set(orders.data!.map((o) => o.volume_id));
   const all = data as NewVolume[];
   // Une réédition n'est une nouvelle que pour qui la suit : les autres passent à la fin.
   const again = all.filter((v) => v.edition_name !== "Simple" && !v.followed);
@@ -42,7 +46,7 @@ export default async function NewPage({ searchParams }: { searchParams: Promise<
                     <p className="text-sm text-soft">{v.label ?? `Tome ${v.number}`}{v.edition_name !== "Simple" && `, édition ${v.edition_name}`}</p>
                   </Link>
                   {v.local_date && <p className="text-sm">Ici : {describeQcDate(v.seen_on, v.qc_date_status)}</p>}
-                  {v.owned ? <p className="text-sm font-bold text-next">Tu l&apos;as</p> : v.followed && <p className="text-sm font-bold text-obi">Il te manque</p>}
+                  {v.owned ? <p className="text-sm font-bold text-next">Tu l&apos;as</p> : ordered.has(v.volume_id) ? <p className="text-sm font-bold text-next">Commandé</p> : v.followed && <p className="text-sm font-bold text-obi">Il te manque</p>}
                 </li>
               ))}
             </ul>

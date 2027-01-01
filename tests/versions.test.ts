@@ -112,6 +112,6 @@ it("efface les propositions privées avec le compte, mais pas les versions publi
 });
 
 it("nomme les versions dans l'export", () => {
-  const shelf = { edition_id: 1, title: "Bleach", edition_name: "Simple", publisher: "Glénat", status: "finished", numbers: [1, 2], owned: [1], upcoming: [], read: [] };
+  const shelf = { edition_id: 1, title: "Bleach", edition_name: "Simple", publisher: "Glénat", status: "finished", numbers: [1, 2], owned: [1], upcoming: [], read: [], ordered: [] };
   expect(collectionToCsv([shelf], [{ edition_id: 1, number: 1, name: "Édition collector" }, { edition_id: 2, number: 9, name: "Autre" }])).toContain("1 (Édition collector)");
 });

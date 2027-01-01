@@ -73,6 +73,7 @@ describe("alertes", () => {
     await t.as("postgres");
     await rows(`insert into release_date (volume_id, territory, source_id, released_on, precision, dated_at) select v.id, 'QC', s.id, (date_trunc('month', ${day(0)}) - interval '1 month')::date, 'month', now() - interval '60 days' from volume v, source s where v.number = 1 and s.name = 'Test'`);
     await t.as("authenticated", ALICE);
+    await rows("update alert_seen set seen_at = now() - interval '1 second'"); // une heure plus tôt, le 1er du mois, c'était encore le mois d'avant
     expect(await one()).toEqual({ kind: "sorti", s: "month", fresh: false }); // fini avant ma dernière visite
     await rows("update alert_seen set seen_at = '-infinity'");
     expect((await one())!.fresh).toBe(true);

@@ -8,6 +8,7 @@ import { Chapters, KoboLink } from "@/components/chapters";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { Offer } from "@/components/offer";
+import { OrderButton, OrderCard, type Order } from "@/components/order";
 import { Shelf } from "@/components/shelf";
 import { chaptersOf } from "@/lib/chapters";
 import { HOSTED_COVERS } from "@/lib/hosted-covers";
@@ -25,13 +26,13 @@ type Isbn = { isbn13: string; published_year: number | null; listed_on: string |
 type Volume = {
   id: number; number: number | null; label: string | null; volume_isbn: Isbn[];
   variant: (Version & { variant_wish?: object[] })[];
-  copy?: { id: number; variant_id: number | null; lent_to: string | null; lent_on: string | null; created_at: string }[]; reading?: { read_on: string | null }[]; rating?: { stars: number }[]; wish?: object[];
+  copy?: { id: number; variant_id: number | null; lent_to: string | null; lent_on: string | null; created_at: string }[]; reading?: { read_on: string | null }[]; rating?: { stars: number }[]; wish?: object[]; book_order?: (Order & { variant_id: number | null })[];
   edition: { id: number; name: string; status: string; publisher: { name: string }; series: { title: string }; follow?: object[] };
   offer: { price_cents: number | null; url: string; checked_at: string; retailer: { name: string } }[];
 };
-type Sibling = { id: number; number: number | null; label: string | null; copy?: object[]; volume_isbn: { published_year: number | null }[] };
+type Sibling = { id: number; number: number | null; label: string | null; copy?: object[]; book_order?: object[]; volume_isbn: { published_year: number | null }[] };
 
-const PRIVATE = ", copy(id, variant_id, lent_to, lent_on, created_at), reading(read_on), rating(stars), wish(volume_id)";
+const PRIVATE = ", copy(id, variant_id, lent_to, lent_on, created_at), reading(read_on), rating(stars), wish(volume_id), book_order(id, variant_id, ordered_on, note, noted_on)";
 const nameOf = (v: { number: number | null; label: string | null }) => v.label ?? `Tome ${v.number}`;
 const dayOf = (at: string) => formatDay(todayInQuebec(new Date(at)));
 
@@ -63,7 +64,7 @@ export default async function VolumePage({ params }: Props) {
   const [qc, best, all, ahead] = await Promise.all([
     supabase.from("volume_qc").select("volume_id, qc_date, qc_date_status, upcoming").eq("volume_id", id).maybeSingle(),
     supabase.from("best_isbn").select("isbn13").eq("volume_id", id).maybeSingle(),
-    supabase.from("volume").select(`id, number, label${userId ? ", copy(id)" : ""}, volume_isbn(published_year)`).eq("edition_id", v.edition.id).order("number").order("id"),
+    supabase.from("volume").select(`id, number, label${userId ? ", copy(id), book_order(id)" : ""}, volume_isbn(published_year)`).eq("edition_id", v.edition.id).order("number").order("id"),
     supabase.from("volume_qc").select("volume_id").eq("edition_id", v.edition.id).eq("upcoming", true),
   ]);
   const error = qc.error ?? best.error ?? all.error ?? ahead.error;
@@ -79,6 +80,9 @@ export default async function VolumePage({ params }: Props) {
   const shown = special && copies.every((c) => c.variant_id) ? copies[0]!.variant_id : null;
   const date = qc.data as VolumeQc;
   const owned = copies.length > 0;
+  const orders = (v.book_order ?? []).toSorted((a, b) => a.id - b.id);
+  const waiting = !owned && orders.length > 0;
+  const title = `${v.edition.series.title}, ${v.label ?? `tome ${v.number}`}`;
   const read = v.reading?.[0];
   const stars = v.rating?.[0]?.stars ?? 0;
   const isbn = best.data?.isbn13 as string | undefined;
@@ -91,7 +95,7 @@ export default async function VolumePage({ params }: Props) {
   const offers = v.offer.filter((o) => !/^amazon/i.test(o.retailer.name) && !PRICE_SOURCES.includes(o.retailer.name)).toSorted((a, b) => (a.price_cents ?? Infinity) - (b.price_cents ?? Infinity));
 
   const soon = new Set(ahead.data!.map((x) => x.volume_id));
-  const series = (all.data as unknown as Sibling[]).map((s) => ({ ...s, owned: !!s.copy?.length, upcoming: soon.has(s.id) }));
+  const series = (all.data as unknown as Sibling[]).map((s) => ({ ...s, owned: !!s.copy?.length, upcoming: soon.has(s.id), ordered: !!s.book_order?.length }));
   const { previous, next, ribbon } = neighbours(series, v.id);
   const numbered = series.filter((s) => s.number !== null);
   const mine = series.filter((s) => s.owned).length;
@@ -143,13 +147,14 @@ export default async function VolumePage({ params }: Props) {
           </div>
 
           <section aria-label="Ta collection" className={`rounded-2xl p-5 ${owned ? "bg-ink text-paper" : "bg-sheet"}`}>
-            <p className="subtitle text-2xl">{standing({ volume: v, series, visitor: !userId, upcoming: date.upcoming })}</p>
+            <p className="subtitle text-2xl">{standing({ volume: v, series, visitor: !userId, upcoming: date.upcoming, ordered: waiting })}</p>
             {owned && <p className="mt-1">Ajouté le {dayOf(copies[0]!.created_at)}. {read ? `Lu${read.read_on ? `, noté le ${formatDay(read.read_on)}` : ""}.` : "Pas encore lu."}</p>}
             {(special || copies.length > 1) && <p className="mt-1">{copies.length > 1 ? "Tes exemplaires" : "Ton exemplaire"} : {listNames(copies.map(nameOfCopy))}.</p>}
             {!owned && read && <p className="mt-1">Tu l&apos;as déjà lu.</p>}
             {!owned && date.qc_date_status !== "unknown" && <p className="mt-1">Au Québec : {describeQcDate(date.qc_date, date.qc_date_status)}</p>}
+            {orders.length > 0 && <div className="mt-3 space-y-5">{orders.map((o) => <OrderCard key={o.id} order={o} volume={v.id} edition={edition.id} name={o.variant_id ? versionOf(o.variant_id)?.name : null} label={title} ask />)}</div>}
             <div className="mt-4 flex flex-wrap gap-2">
-              {special || copies.length > 1 ? <a className="button-quiet text-ink" href="#versions">Changer ou retirer</a> : <form action={toggleVolume}>
+              {waiting ? null : special || copies.length > 1 ? <a className="button-quiet text-ink" href="#versions">Changer ou retirer</a> : <form action={toggleVolume}>
                 <input type="hidden" name="edition" value={edition.id} />
                 <input type="hidden" name="volume" value={v.id} />
                 <input type="hidden" name="owned" value={owned ? "1" : "0"} />
@@ -161,7 +166,8 @@ export default async function VolumePage({ params }: Props) {
                 <input type="hidden" name="read" value={read ? "1" : "0"} />
                 <button className={`button-quiet ${owned ? "text-ink" : "bg-paper"}`}>{read ? "Marquer comme non lu" : "Je l'ai lu"}</button>
               </form>}
-              {userId && !owned && <form action={toggleWish}>
+              {userId && !owned && !waiting && <OrderButton className="button-quiet bg-paper" volume={v.id} edition={edition.id} label={title} />}
+              {userId && !owned && !waiting && <form action={toggleWish}>
                 <input type="hidden" name="edition" value={edition.id} />
                 <input type="hidden" name="volume" value={v.id} />
                 <input type="hidden" name="wished" value={wished ? "1" : "0"} />
@@ -195,9 +201,10 @@ export default async function VolumePage({ params }: Props) {
 
           <section>
             <h2 className="subtitle">Acheter</h2>
+            {waiting && <p className="mt-1 font-bold">Attention, tu as déjà commandé ce tome.</p>}
             {isbn ? (
               <div className="mt-2 space-y-2">
-                <Buy isbn={isbn} primary={!owned} cents={local?.price_cents} from={local?.retailer.name} />
+                <Buy isbn={isbn} primary={!owned && !waiting} cents={local?.price_cents} from={local?.retailer.name} />
                 <p>Sur leslibraires.ca, tu choisis ta librairie indépendante.</p>
                 {others.length > 0 && (
                   <ul className="space-y-2">{others.map((i) => (
@@ -231,7 +238,7 @@ export default async function VolumePage({ params }: Props) {
             <KoboLink query={`${chapters.kobo} Tome ${v.number}`}>Ou le tome {v.number} complet en numérique</KoboLink>
           </Chapters>}
 
-          <Versions volume={{ id: v.id, edition: edition.id, title: edition.series.title, number: v.number, isbn }} versions={v.variant} copies={copies} wished={v.variant.filter((x) => x.variant_wish?.length).map((x) => x.id)} visitor={!userId} />
+          <Versions volume={{ id: v.id, edition: edition.id, title: edition.series.title, number: v.number, isbn }} versions={v.variant} copies={copies} ordered={orders.map((o) => o.variant_id)} wished={v.variant.filter((x) => x.variant_wish?.length).map((x) => x.id)} visitor={!userId} />
 
           {series.length > 1 && <section>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -242,11 +249,11 @@ export default async function VolumePage({ params }: Props) {
               {userId && mine > 0 ? `Tu as ${mine} des ${count}${missing > 0 ? `, il t'en manque ${missing}` : mine === series.length ? " : série complète" : ", rien ne manque pour l'instant"}.` : `${count} en français.`}
               {edition.status === "finished" ? " Série terminée." : lastYear > 0 && ` Dernier tome paru en ${lastYear}.`}
             </p>
-            {userId && <div className="mt-3"><Shelf numbers={numbered.map((s) => s.number!)} owned={numbered.filter((s) => s.owned).map((s) => s.number!)} upcoming={numbered.filter((s) => s.upcoming && !s.owned).map((s) => s.number!)} /></div>}
+            {userId && <div className="mt-3"><Shelf numbers={numbered.map((s) => s.number!)} owned={numbered.filter((s) => s.owned).map((s) => s.number!)} upcoming={numbered.filter((s) => (s.upcoming || s.ordered) && !s.owned).map((s) => s.number!)} /></div>}
             <ul className="rail mt-4 pt-1">
               {ribbon.map((s) => (
                 <li key={s.id} className="w-24 shrink-0 snap-start sm:w-28">
-                  <Link className="block" href={`/tome/${s.id}`} aria-current={s.id === v.id ? "page" : undefined} aria-label={`${nameOf(s)}${s.owned ? ", tu l'as" : ""}`}>
+                  <Link className="block" href={`/tome/${s.id}`} aria-current={s.id === v.id ? "page" : undefined} aria-label={`${nameOf(s)}${s.owned ? ", tu l'as" : s.ordered ? ", commandé" : ""}`}>
                     <Cover className={`${!userId || s.owned || s.id === v.id ? "" : "ghost"} ${s.id === v.id ? "ring-3 ring-next" : ""}`} volume={s.id} title={edition.series.title} number={s.number ?? "HS"} />
                     <span className="mt-1.5 flex items-center justify-center gap-1.5 text-sm font-bold tabular-nums">
                       {s.number ?? "HS"}

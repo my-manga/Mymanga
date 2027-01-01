@@ -2,7 +2,7 @@
 const PAGES = "mymanga-pages-1";
 const FILES = "mymanga-fichiers-1";
 const COVERS = "mymanga-couvertures-1";
-const KEEP = /^\/(collection|achats|lecture|prets|nouveautes|a-venir|edition\/\d+|tome\/\d+)$/;
+const KEEP = /^\/(collection|achats|commandes|lecture|prets|nouveautes|a-venir|edition\/\d+|tome\/\d+)$/;
 const OFFLINE = "/hors-ligne";
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(FILES).then((c) => c.add(OFFLINE)).then(() => self.skipWaiting())));
@@ -12,7 +12,7 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 })()));
 
 self.addEventListener("message", (e) => {
-  if (e.data === "garder") e.waitUntil(Promise.allSettled(["/collection", "/achats"].map(async (path) => keep(path, await fetch(path, { headers: { Accept: "text/html" } })))));
+  if (e.data === "garder") e.waitUntil(Promise.allSettled(["/collection", "/achats", "/commandes"].map(async (path) => keep(path, await fetch(path, { headers: { Accept: "text/html" } })))));
 });
 
 self.addEventListener("fetch", (e) => {

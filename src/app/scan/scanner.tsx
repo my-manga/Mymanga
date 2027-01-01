@@ -5,8 +5,9 @@ import { useCallback, useState, useTransition, type ReactNode, type SubmitEvent 
 import { Cover } from "@/components/cover";
 import { ShopLinks } from "@/components/buy";
 import { toIsbn13 } from "@/lib/isbn";
+import { formatDay } from "@/lib/dates";
 import { listNames, STANDARD } from "@/lib/versions";
-import { addScanned, linkIsbn, lookupIsbn, type ScanResult } from "./actions";
+import { addScanned, linkIsbn, lookupIsbn, orderScanned, type ScanResult } from "./actions";
 import { Camera } from "./camera";
 
 type Edition = { id: number; name: string };
@@ -68,6 +69,8 @@ export function Scanner({ editions, disclosure }: { editions: Edition[]; disclos
 
   const { found, isbn, buy } = result;
   const have = !!found?.mine.length;
+  const orders = found?.orders ?? [];
+  const waiting = !have && orders.length > 0;
   // Même code-barres pour la standard et une jaquette alternative : la personne regarde son livre et choisit.
   const choices = found && !found.variant_id && found.jackets?.length ? [{ id: null, name: STANDARD, owned: found.owned }, ...found.jackets].filter((c) => !c.owned) : [];
   const add = (jacket: number | null) => run(() => addScanned(isbn, jacket), () => setAdded(true));
@@ -75,14 +78,15 @@ export function Scanner({ editions, disclosure }: { editions: Edition[]; disclos
     <div className="mt-5 space-y-5">
       {found ? (
         <>
-          <div role="status" className={`flex items-center gap-5 rounded-2xl p-5 ${have ? "bg-next text-paper" : "bg-sheet"}`}>
+          <div role="status" className={`flex items-center gap-5 rounded-2xl p-5 ${have || waiting ? "bg-next text-paper" : "bg-sheet"}`}>
             <Cover className="w-28 shrink-0" volume={found.volume_id} version={found.variant_id} title={found.title} number={found.number} eager />
             <div className="min-w-0">
-            <p className="title leading-tight">{added ? "Ajouté" : found.owned ? "Tu l'as déjà" : have ? "Tu as ce tome" : "Tu ne l'as pas"}</p>
+            <p className="title leading-tight">{added ? "Ajouté" : found.owned ? "Tu l'as déjà" : have ? "Tu as ce tome" : waiting ? "Déjà commandé" : "Tu ne l'as pas"}</p>
             <p className="mt-2 text-xl font-bold">{found.title}, {found.label ?? `tome ${found.number}`}</p>
             {found.edition_name !== "Simple" && <p>Édition {found.edition_name}</p>}
             {found.variant_name && <p>{found.variant_name}</p>}
             {have && (found.variant_id || found.jackets?.length || !found.owned || found.mine.length > 1) && <p className="mt-1">Dans ta collection : {listNames(found.mine)}.</p>}
+            {orders.map((o, i) => <div key={i} className="mt-1"><p>Commandé le {formatDay(o.ordered_on)}{o.name && ` : ${o.name}`}.</p>{o.note && <p className="break-words">Note du {formatDay(o.noted_on!)} : {o.note}</p>}</div>)}
             </div>
           </div>
           {choices.length > 0 && !added && (
@@ -92,16 +96,17 @@ export function Scanner({ editions, disclosure }: { editions: Edition[]; disclos
             </div>
           )}
           <div className="flex flex-wrap gap-2">
-            {!found.owned && !choices.length && <button className="button" disabled={pending} onClick={() => add(null)}>{have ? "Ajouter aussi celle-ci" : "Ajouter à ma collection"}</button>}
+            {!found.owned && !choices.length && <button className="button" disabled={pending} onClick={() => add(null)}>{have ? "Ajouter aussi celle-ci" : waiting ? "Je l'ai reçu" : "Ajouter à ma collection"}</button>}
+            {!have && !waiting && <button className="button-quiet" disabled={pending} onClick={() => run(() => orderScanned(isbn))}>Je l&apos;ai commandé</button>}
             <button className={(choices.length ? have : found.owned) ? "button" : "button-quiet"} disabled={pending} onClick={again}>Scanner un autre tome</button>
           </div>
-          {!(choices.length ? have : found.owned) && (
+          {!waiting && !(choices.length ? have : found.owned) && (
             <div>
               <ShopLinks links={buy} />
               {disclosure}
             </div>
           )}
-          <Link className="inline-flex min-h-11 items-center underline" href={`/tome/${found.volume_id}`}>Voir la date et les prix</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href={`/tome/${found.volume_id}`}>{waiting ? "Ajouter une note ou annuler" : "Voir la date et les prix"}</Link>
         </>
       ) : (
         <>
