@@ -130,6 +130,44 @@ export const HOSTED_COVERS: ReadonlySet<string> = new Set([
   "9782351429648", // Magi 17
   "9782368521021", // Magi 18
   "9782811618193", // Seven Deadly Sins 7
+  "9782351808764", // Sword Art Online - Aincrad 2
+  "9782377170913", // Sword Art Online - Girls' Ops 1
+  "9782377171064", // Sword Art Online - Girls' Ops 2
+  "9782377171262", // Sword Art Online - Girls' Ops 3
+  "9782377171460", // Sword Art Online - Girls' Ops 4
+  "9782377172184", // Sword Art Online - Girls' Ops 5
+  "9782377172528", // Sword Art Online - Girls' Ops 6
+  "9782377174034", // Sword Art Online - Girls' Ops 7
+  "9782377174508", // Sword Art Online - Girls' Ops 8
+  "9782375060100", // Sword Art Online - Mother's Rosario 1
+  "9782375060261", // Sword Art Online - Mother's Rosario 2
+  "9782377170050", // Sword Art Online - Mother's Rosario 3
+  "9782377171712", // Sword Art Online - Ordinal Scale 1
+  "9782377171835", // Sword Art Online - Ordinal Scale 2
+  "9782377172467", // Sword Art Online - Ordinal Scale 3
+  "9782351809495", // Sword Art Online - Phantom Bullet 1
+  "9782351809907", // Sword Art Online - Phantom Bullet 2
+  "9782377170098", // Sword Art Online - Phantom Bullet 3
+  "9782377175314", // Sword Art Online - Phantom Bullet 4
+  "9782351809761", // Sword Art Online - Progressive 4
+  "9782377170036", // Sword Art Online - Progressive 5
+  "9782377170784", // Sword Art Online - Progressive 6
+  "9782377171699", // Sword Art Online - Progressive 7
+  "9782377174645", // Sword Art Online - Progressive, Scherzo of Deep Night 1
+  "9782377174812", // Sword Art Online - Progressive, Scherzo of Deep Night 2
+  "9782377175291", // Sword Art Online - Progressive, Scherzo of Deep Night 3
+  "9782377173327", // Sword Art Online - Progressive, Transient Barcarolle 1
+  "9782377171200", // Sword Art Online - Project Alicization 1
+  "9782377172054", // Sword Art Online - Project Alicization 2
+  "9782377173068", // Sword Art Online - Project Alicization 3
+  "9782377173945", // Sword Art Online - Project Alicization 4
+  "9782377174546", // Sword Art Online - Project Alicization 5
+  "9782377171934", // Sword Art Online Alternative - Gun Gale Online 1
+  "9782377172276", // Sword Art Online Alternative - Gun Gale Online 2
+  "9782377172641", // Sword Art Online Alternative - Gun Gale Online 3
+  "9782377174294", // Sword Art Online Alternative - Gun Gale Online 4
+  "9782377172702", // Sword Art Online - Ordinal Scale 4
+  "9782377173747", // Sword Art Online - Ordinal Scale 5
 ]);
 
 /** Tirages promotionnels, avec un autocollant de prix ou l'image d'un supplément. On montre la couverture du tirage normal. */
