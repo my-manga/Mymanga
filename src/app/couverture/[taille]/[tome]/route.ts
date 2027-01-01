@@ -62,5 +62,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ taille: st
       if (!res.ok && !source.startsWith(BNF)) failed = true;
     } catch { failed = true; if (deadline.aborted) break; }
   }
-  return reply(EMPTY, "image/svg+xml", failed ? 300 : DAY / 8);
+  return reply(EMPTY, "image/svg+xml", failed ? 300 : DAY / 24);
 }
