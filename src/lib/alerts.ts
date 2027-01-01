@@ -1,7 +1,8 @@
 import { affiliateId, buyUrl, DISCLOSURE } from "./buy";
+import { describeQcDate } from "./dates";
 import { siteUrl } from "./site";
 
-export type AlertItem = { volume_id: number; title: string; number: number | null; label: string | null; edition_name: string; confirmed: boolean; isbn13: string | null };
+export type AlertItem = { volume_id: number; title: string; number: number | null; label: string | null; edition_name: string; confirmed: boolean; month?: string | null; isbn13: string | null };
 export type DueAlert = { user_id: string; email: string; token: string; items: AlertItem[] };
 export type AlertConfig = { apiKey: string; from: string; address: string; siteUrl: string; apiUrl: string; affiliate: string | null };
 
@@ -18,9 +19,9 @@ export function alertConfig(env: Record<string, string | undefined>): AlertConfi
 }
 
 export function buildAlert(alert: DueAlert, cfg: AlertConfig) {
-  const names = alert.items.map((i) => ({ ...i, name: volumeName(i) + (i.confirmed ? "" : " (date annoncée, à confirmer en librairie)") }));
+  const names = alert.items.map((i) => ({ ...i, name: volumeName(i) + (i.month ? ` (prévu en ${describeQcDate(i.month, "month")}, jour exact inconnu)` : i.confirmed ? "" : " (date annoncée, à confirmer en librairie)") }));
   const note = cfg.affiliate && alert.items.some((i) => i.isbn13) ? DISCLOSURE : "";
-  const subject = names.length === 1 ? `${volumeName(alert.items[0]!)} est sorti` : `${names.length} de tes tomes sont sortis`;
+  const subject = names.length === 1 ? `${volumeName(alert.items[0]!)} ${alert.items[0]!.month ? "devrait être en librairie" : "est sorti"}` : `${names.length} de tes tomes sont sortis`;
   const off = `${cfg.siteUrl}/desabonnement?jeton=${alert.token}`;
   return {
     from: cfg.from, to: [alert.email], subject,

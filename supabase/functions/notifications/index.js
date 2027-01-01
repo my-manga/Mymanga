@@ -15,6 +15,7 @@ var formatDay = (day) => describeQcDate(day, "confirmed");
 function newsOf({ kind, qc_date, qc_date_status }) {
   if (kind === "paru") return "Paru en français, date au Québec inconnue";
   if (kind === "date") return `Arrive au Québec : ${describeQcDate(qc_date, qc_date_status)}`;
+  if (qc_date_status === "month") return `Prévu au Québec en ${describeQcDate(qc_date, "month")}, jour exact inconnu`;
   return qc_date_status === "announced" ? `Annoncé au Québec pour le ${formatDay(qc_date)}` : `Sorti au Québec le ${formatDay(qc_date)}`;
 }
 

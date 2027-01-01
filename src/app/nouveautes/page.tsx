@@ -3,12 +3,12 @@ import Link from "next/link";
 import { Cover } from "@/components/cover";
 import { Filters } from "@/components/filters";
 import { Header } from "@/components/header";
-import { formatDay, monthOf } from "@/lib/dates";
+import { describeQcDate, monthOf, type QcDateStatus } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Nouveautés manga en français", description: "Les mangas parus en français depuis six mois, avec les liens pour les acheter dans une librairie du Québec.", alternates: { canonical: "/nouveautes" } };
 
-type NewVolume = { volume_id: number; title: string; edition_name: string; number: number | null; label: string | null; seen_on: string; local_date: boolean; owned?: boolean; followed?: boolean };
+type NewVolume = { volume_id: number; title: string; edition_name: string; number: number | null; label: string | null; seen_on: string; local_date: boolean; qc_date_status: QcDateStatus; owned?: boolean; followed?: boolean };
 const VIEWS = [["", "Toutes"], ["mes-series", "Mes séries"]] as const;
 
 export default async function NewPage({ searchParams }: { searchParams: Promise<{ voir?: string | string[] }> }) {
@@ -41,7 +41,7 @@ export default async function NewPage({ searchParams }: { searchParams: Promise<
                     <h3 className="mt-2 text-[15px] font-bold leading-snug group-hover:underline">{v.title}</h3>
                     <p className="text-sm text-soft">{v.label ?? `Tome ${v.number}`}{v.edition_name !== "Simple" && `, édition ${v.edition_name}`}</p>
                   </Link>
-                  {v.local_date && <p className="text-sm">Ici : {formatDay(v.seen_on)}</p>}
+                  {v.local_date && <p className="text-sm">Ici : {describeQcDate(v.seen_on, v.qc_date_status)}</p>}
                   {v.owned ? <p className="text-sm font-bold text-next">Tu l&apos;as</p> : v.followed && <p className="text-sm font-bold text-obi">Il te manque</p>}
                 </li>
               ))}
