@@ -18,7 +18,7 @@ export function Cover({ volume, version, title, number, large = false, eager = f
       {number != null && <span className="cover-number">{number}</span>}
       {/* Image déjà réduite et gardée par le CDN : next/image la retraiterait pour rien. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {path && <img src={`/couverture/${large ? "grande" : "petite"}/${path}?v=14`} alt="" loading={eager ? "eager" : "lazy"} decoding="async" />}
+      {path && <img src={`/couverture/${large ? "grande" : "petite"}/${path}?v=15`} alt="" loading={eager ? "eager" : "lazy"} decoding="async" />}
       </span>
     </span>
   );
@@ -28,6 +28,6 @@ export function Cover({ volume, version, title, number, large = false, eager = f
 export const Backdrop = ({ volume }: { volume?: Volume }) => !pathOf(volume ?? null) ? null : (
   <span aria-hidden className="backdrop">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={`/couverture/petite/${pathOf(volume!)}?v=14`} alt="" />
+    <img src={`/couverture/petite/${pathOf(volume!)}?v=15`} alt="" />
   </span>
 );
