@@ -17,6 +17,7 @@ import type { VolumeQc } from "@/lib/types";
 import { neighbours, standing } from "@/lib/volume";
 import { listNames, STANDARD, type Version } from "@/lib/versions";
 import { DateForm } from "./date-form";
+import { IsbnForm } from "./isbn-form";
 import { LendForm } from "./lend-form";
 import { Versions } from "./versions";
 
@@ -68,6 +69,7 @@ export default async function VolumePage({ params }: Props) {
   if (error) throw error;
   if (!qc.data) notFound();
   const { edition } = v;
+  const mayAddIsbn = userId && !v.volume_isbn.length ? !!(await supabase.rpc("can_add_isbn", { volume: v.id })).data : false;
   const copies = (v.copy ?? []).toSorted((a, b) => a.id - b.id);
   const versionOf = (id: number | null) => v.variant.find((x) => x.id === id);
   const nameOfCopy = (c: { variant_id: number | null }) => versionOf(c.variant_id)?.name ?? STANDARD;
@@ -202,6 +204,7 @@ export default async function VolumePage({ params }: Props) {
             ) : (
               <div className="mt-1">
                 <p>On n&apos;a pas encore l&apos;ISBN de ce tome. Vérifie l&apos;édition avant d&apos;acheter.</p>
+                {mayAddIsbn && <IsbnForm volume={v.id} edition={edition.id} />}
                 <BuyByTitle name={`${edition.series.title} ${nameOf(v)}`} />
                 <Disclosure />
               </div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addNextVolume, followEdition, toggleNotify, toggleRead, toggleSeriesWish, toggleVolume, unfollowEdition } from "@/app/actions";
+import { followEdition, toggleNotify, toggleRead, toggleSeriesWish, toggleVolume, unfollowEdition } from "@/app/actions";
 import { Chapters, KoboLink } from "@/components/chapters";
 import { Backdrop, Cover } from "@/components/cover";
 import { Header } from "@/components/header";
@@ -15,9 +15,10 @@ import { similar } from "@/lib/suggest";
 import { viewer } from "@/lib/supabase/server";
 import { KINDS, type Kind } from "@/lib/versions";
 import type { VolumeQc } from "@/lib/types";
+import { NextVolumeForm } from "./next-volume-form";
 import { RangeForm } from "./range-form";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string | string[]; limite?: string | string[] }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string | string[] }> };
 type Edition = { id: number; name: string; status: string; publisher: { name: string }; series: { id: number; title: string; audience: string | null; genres: string[]; origin: string | null; started: number | null; ended: number | null }; follow?: { notify: boolean }[] };
 
 /** Partagée entre la page et ses métadonnées : une seule requête. */
@@ -40,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EditionPage({ params, searchParams }: Props) {
   const { id } = await params;
   const { supabase, userId, e } = await loadEdition(id);
-  const { vue, limite } = await searchParams;
+  const { vue } = await searchParams;
   const view = !userId ? "fiches" : vue === "lecture" || vue === "fiches" ? vue : "tomes";
   const reading = view === "lecture";
   const [volumes, dates, story, expected, versions] = await Promise.all([
@@ -207,12 +208,7 @@ export default async function EditionPage({ params, searchParams }: Props) {
           <section className="space-y-2">
             <h2 className="font-bold">Le tome {next} est sorti ou annoncé?</h2>
             <p>Le catalogue a parfois du retard. Ajoute-le pour tout le monde, puis note sa date si tu la connais.</p>
-            {limite && <p role="alert" className="font-bold text-obi">Tu as déjà ajouté trois tomes à cette série ce mois-ci. Réessaie plus tard.</p>}
-            <form action={addNextVolume}>
-              <input type="hidden" name="edition" value={e.id} />
-              <input type="hidden" name="number" value={next} />
-              <button className="button-quiet">Ajouter le tome {next} au catalogue</button>
-            </form>
+            <NextVolumeForm edition={e.id} number={next} />
           </section>
         )}
         {alike.length > 0 && (

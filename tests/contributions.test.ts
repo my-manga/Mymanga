@@ -21,7 +21,24 @@ it("ajoute seulement le tome suivant, une fois, avec une limite", async () => {
   await expect(add(12)).rejects.toThrow(/inattendu/);
   vol = await add(11);
   expect(await add(11)).toBe(vol);
-  await add(12); await add(13);
+  const withIsbn = (n: number, isbn: string) => rows(`select add_next_volume(${edition}, ${n}, '${isbn}') id`);
+  await expect(withIsbn(12, "9781974700523")).rejects.toThrow(/français/);
+  expect(await rows(`select 1 from volume where number = 12`)).toEqual([]); // rien n'est ajouté à moitié
+  await withIsbn(12, "9782344065662");
+  expect(await rows("select isbn13 from best_isbn")).toEqual([{ isbn13: "9782344065662" }]);
+  await add(13);
+  const later = (isbn: string) => rows(`select add_volume_isbn(${vol}, '${isbn}')`);
+  await expect(later("9782344065662")).rejects.toThrow(/déjà pris/);
+  await t.as("authenticated", BOB);
+  await expect(later("9782344062814")).rejects.toThrow(/refusé/); // pas son tome
+  await t.as("authenticated", ALICE);
+  await later("9782344062814");
+  await expect(later("9782723442275")).rejects.toThrow(/refusé/); // il en a un
+  await t.as("postgres");
+  // La BnF range le même ISBN au tome 13 : elle a raison, et complète la fiche.
+  await rows(`select add_releases('[{"edition": ${edition}, "number": 13, "isbn": "9782344065662", "year": 2026, "price": 7.2, "listed": "2026-11-02"}]')`);
+  expect(await rows("select v.number::int n, i.published_year y from volume_isbn i join volume v on v.id = i.volume_id where isbn13 = '9782344065662'")).toEqual([{ n: 13, y: 2026 }]);
+  await t.as("authenticated", ALICE);
   await expect(add(14)).rejects.toThrow(/limite/);
   await expect(rows(`insert into volume (edition_id, number) values (${edition}, 99)`)).rejects.toThrow(/permission denied/);
 });

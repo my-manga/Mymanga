@@ -31,9 +31,32 @@ function authorsOf(fields: Field[]): string[] {
   return [...new Set(names.filter(Boolean))].slice(0, 4);
 }
 
-/** Le résumé de l'éditeur : sans balises, phrases séparées, coupé à la fin d'une phrase s'il est très long. */
+const NAMED: Record<string, string> = { NewLine: " ", Tab: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", comma: ",", period: ".", excl: "!", quest: "?", colon: ":", semi: ";", lpar: "(", rpar: ")", times: "×", hellip: "…", rsquo: "’", lsquo: "‘", laquo: "«", raquo: "»", ldquo: "“", rdquo: "”", ndash: "–", mdash: "—", oelig: "œ", OElig: "Œ", starf: "★" };
+const decode = (text: string) => text.replace(/&(?:#(\d{2,6})|#x([\da-f]{2,5})|(\w{2,8}));/gi, (whole, dec?: string, hex?: string, name?: string) => {
+  const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : 0;
+  return code ? code <= 0x10ffff ? String.fromCodePoint(code) : "" : NAMED[name!] ?? whole;
+});
+
+const VOWEL = "[aeiouyhàâéèêëîïôœAEIOUYHÀÂÉÈÊËÎÏÔŒ]";
+const LOST = new RegExp(`(^|[^\\p{L}\\p{N}'’.-])((?:l|d|qu|n|s|c|j|m|lorsqu|jusqu|puisqu|quoiqu|presqu) +(?=${VOWEL})|t +(?=${VOWEL})(?!(?:ils?|elles?|on)(?!\\p{L}))|quelqu +(?=une?(?!\\p{L}))|aujourd +(?=hui(?!\\p{L})))`, "gu");
+// Au début d'une phrase. « L est un détective » : L et N sont aussi des personnages.
+const LOST_FIRST = new RegExp(`(^|[.!?…«"“(:] *)(L|D|Qu|N|S|C|J|Lorsqu|Jusqu|Puisqu|Aujourd|Quelqu) +(?=${VOWEL})(?<!(?:L|N) +(?=(?:est|et|a|à|ou|y|en)(?!\\p{L})))`, "gu");
+
+/**
+ * La BnF reçoit des textes dont certains caractères ont perdu la moitié de leur code : « œ » (U+0153) devient « S » (U+0053),
+ * « … » (U+2026) devient « & », et l'apostrophe « ’ » (U+2019) un caractère invisible qu'elle remplace par une espace.
+ */
+function mend(text: string): string {
+  return text
+    .replace(/(?<=[\p{Ll}\p{N}!?»])&(?=\p{Lu})/gu, "… ").replace(/(?<=[\p{Ll}\p{N}!?»])&(?!\p{Ll})/gu, "…").replace(/ &(?= *$| +(?:et|ou|mais) )/g, "…")
+    .replace(/(?<!\p{L})(contrec|ranc|ch|c|s|m|n|v|b|man)S(?=u(?:[rvdfx]|s?(?!\p{L})))/gu, "$1œ").replace(/(?<!\p{L})S(?=uvr|il(?!\p{L}))/gu, "œ")
+    .replace(LOST, (_, before: string, word: string) => `${before}${word.trimEnd()}'`).replace(LOST_FIRST, "$1$2'").replace(/(?<=\b[Cc]hefs?-d) +(?=œuvre)/g, "'");
+}
+
+/** Le résumé de l'éditeur : sans balises, caractères réparés, phrases séparées, coupé à la fin d'une phrase s'il est très long. */
 export function tidySummary(raw: string | undefined): string | null {
-  const text = (raw ?? "").replace(/<[^>]*>/g, " ").replace(/([a-zà-ÿ]\s?[.!?…]+)(?=[A-ZÀ-Ý«])/g, "$1 ").replace(/\s+/g, " ").trim();
+  const plain = decode(raw ?? "").normalize("NFC").replace(/<[^>]*>/g, " ").replace(/[\u200b\ufeff]|\p{Cc}(?<![\t\n\r])/gu, "").replace(/\s+/g, " ").trim();
+  const text = mend(plain).replace(/([a-zà-ÿœ]\s?[.!?…]+)(?=[A-ZÀ-Ý«])/g, "$1 ").replace(/ +(?=[.,](?:\s|$))/g, "").trim();
   if (text.length < 40) return null; // « Manga. » ne résume rien
   if (text.length <= 1500) return text;
   const cut = text.slice(0, 1500);
