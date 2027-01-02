@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { popular } from "@/lib/popular";
+import { popular, popularTabs } from "@/lib/popular";
 import type { Card } from "@/lib/suggest";
 import { pair, period } from "../scripts/popularity-lib";
 import { matchArticles } from "../scripts/series-lib";
@@ -21,6 +21,13 @@ describe("séries populaires", () => {
     expect(popular(cards, views(cards.slice(5).map((c) => c.series_id)))!.top[0]!.series_id).toBe(6);
     expect(popular(cards, views([1, 2, 3]))).toBeNull();
     expect(popular(cards, [])).toBeNull();
+  });
+  it("remplit les boutons de l'accueil sans répéter le haut du classement ni mettre l'action dans la romance", () => {
+    const some = cards.map((c, i) => (i >= 30 ? { ...c, genres: i % 2 ? ["Romance", "Action"] : ["Romance", "Comédie"] } : c));
+    const rows = popularTabs(some, views(some.map((c) => c.series_id)));
+    expect(rows.map((r) => r.name)).toEqual(["Shōnen", "Seinen", "Romance", "Horreur"]);
+    expect(rows.flatMap((r) => r.cards).every((c) => c.series_id > 15)).toBe(true);
+    expect(rows[2]!.cards.map((c) => c.series_id)).toEqual([31, 33, 35, 37, 39]);
   });
   it("compte douze mois complets", () => {
     expect(period("2027-01-02")).toEqual({ from: "20260101", to: "20261231" });
