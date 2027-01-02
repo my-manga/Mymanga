@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { unsubscribe } from "@/lib/unsubscribe";
+import { Logo } from "@/components/logo";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "Arrêter les alertes", robots: { index: false } };
 
@@ -14,8 +16,9 @@ async function stop(form: FormData) {
 export default async function UnsubscribePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { jeton, fait } = await searchParams;
   return (
-    <main id="contenu" className="mx-auto max-w-lg space-y-4 px-4 py-20">
-      <h1 className="subtitle text-2xl">{fait ? "Les alertes sont arrêtées" : "Arrêter les alertes"}</h1>
+    <main id="contenu" className="mx-auto max-w-lg space-y-4 px-4 py-10">
+      <Logo />
+      <PageTitle tomo="desabonnement"><h1 className="title leading-tight">{fait ? "Les alertes sont arrêtées" : "Arrêter les alertes"}</h1></PageTitle>
       {fait ? <p>Tu peux les réactiver en tout temps dans ton compte.</p>
         : typeof jeton === "string" ? (
           <form action={stop} className="space-y-4">

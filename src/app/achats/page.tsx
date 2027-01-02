@@ -10,6 +10,7 @@ import { loadEditions } from "@/lib/cards";
 import { todayInQuebec } from "@/lib/dates";
 import { filterRows, readFilter } from "@/lib/filter";
 import { requireUser } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "À acheter" };
 
@@ -33,8 +34,10 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       <Header />
       <main id="contenu" className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
         <div>
-          <h1 className="title">À acheter</h1>
-          <p className="mt-2 text-lg">{all.length ? "Le prochain tome qui te manque dans chaque série. Les plus proches d'être complètes sont en haut." : "Il ne te manque aucun tome paru dans les séries que tu suis."}</p>
+          <PageTitle tomo="achats">
+            <h1 className="title">À acheter</h1>
+            <p className="mt-2 text-lg">{all.length ? "Le prochain tome qui te manque dans chaque série. Les plus proches d'être complètes sont en haut." : "Il ne te manque aucun tome paru dans les séries que tu suis."}</p>
+          </PageTitle>
           {priced.length > 1 && <p className="mt-2">{priced.length === list.length ? `Ces ${list.length} tomes` : `Les ${priced.length} tomes dont on a le prix`} coûtent <strong>{formatPrice(total)}</strong> avant taxes.</p>}
           {list.length > 0 && <Disclosure />}
           <FilterBar path="/achats" cards={cards.filter((c) => ids.has(c.id))} filter={filter} year={year} count={list.length} />

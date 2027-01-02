@@ -8,6 +8,7 @@ import { loadEditions } from "@/lib/cards";
 import { filterRows, readFilter } from "@/lib/filter";
 import { describeQcDate, monthOf, todayInQuebec, type QcDateStatus } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "Nouveautés manga en français", description: "Les mangas parus en français depuis six mois, avec les liens pour les acheter dans une librairie du Québec.", alternates: { canonical: "/nouveautes" } };
 
@@ -36,8 +37,10 @@ export default async function NewPage({ searchParams }: { searchParams: Promise<
     <>
       <Header guest={!userId} />
       <main id="contenu" className="mx-auto max-w-6xl px-4 pb-16">
-        <h1 className="title">Nouveautés</h1>
-        <p className="mt-1 max-w-2xl text-soft">Les tomes parus en français depuis six mois, selon leur arrivée à la Bibliothèque nationale de France. Une date d&apos;ici s&apos;affiche quand on la connaît.</p>
+        <PageTitle tomo="nouveautes">
+          <h1 className="title">Nouveautés</h1>
+          <p className="mt-1 max-w-2xl text-soft">Les tomes parus en français depuis six mois, selon leur arrivée à la Bibliothèque nationale de France. Une date d&apos;ici s&apos;affiche quand on la connaît.</p>
+        </PageTitle>
         {userId && <Filters label="Filtrer les nouveautés" path="/nouveautes" views={VIEWS} current={view} filter={filter} />}
         <FilterBar path="/nouveautes" cards={cards.filter((c) => ids.has(c.id))} filter={filter} year={year} count={all.length} kept={view ? { voir: view } : {}} />
         {months.length === 0 && <p className="mt-6">{Object.keys(filter).length ? "Aucune nouveauté avec ces filtres." : view ? "Rien de nouveau dans tes séries depuis six mois." : "Aucune nouveauté pour l'instant."}</p>}

@@ -24,7 +24,7 @@ export function Bell() {
   const shown = path === "/alertes" ? 0 : n;
   return (
     <Link href="/alertes" aria-label={shown ? `Alertes, ${shown} ${shown > 1 ? "nouvelles" : "nouvelle"}` : "Alertes"} aria-current={path === "/alertes" ? "page" : undefined}
-      className="relative grid size-11 place-items-center rounded-full text-soft hover:text-ink aria-[current=page]:text-next">
+      className="relative grid size-11 place-items-center rounded-xl text-soft hover:text-ink aria-[current=page]:text-next">
       <svg aria-hidden viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"><path d={BELL} /></svg>
       {shown > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-next px-1 text-center text-xs font-bold leading-5 text-paper tabular-nums">{shown > 99 ? "99+" : shown}</span>}
     </Link>

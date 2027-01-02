@@ -1,4 +1,5 @@
 import { Cover } from "./cover";
+import { Tomo } from "./tomo";
 
 export type Sample = { title: string; volumes: { id: number; number: number }[] };
 const COUNT = 5, MISSING = 4;
@@ -34,8 +35,7 @@ export function HomeShelf({ sample }: { sample: Sample | null }) {
       </div>
       {/* Sur téléphone, un plan rapproché : en entier, ses traits se perdraient. */}
       <div className="sun max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:w-[7.75rem] max-sm:overflow-hidden max-sm:[mask-image:linear-gradient(to_right,transparent,#000_16%)] sm:-m-3 sm:p-3">
-        {/* eslint-disable-next-line @next/next/no-img-element -- déjà réduite, et la transparence doit rester */}
-        <img src="/marque/tomo.webp" alt="Tomo, le renard de MyManga, lit un manga" width={613} height={623} className="h-auto max-w-none max-sm:mt-2 max-sm:w-[138%] max-sm:-translate-x-[27%] sm:w-full" />
+        <Tomo page="accueil" alt="Tomo, le renard de MyManga, lit un manga" className="h-auto max-w-none max-sm:mt-2 max-sm:w-[138%] max-sm:-translate-x-[27%] sm:w-full" />
       </div>
     </section>
   );

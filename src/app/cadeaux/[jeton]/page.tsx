@@ -6,6 +6,7 @@ import { Header } from "@/components/header";
 import { countWishes, WishList, type Wish } from "@/components/wishes";
 import { wishesOf } from "@/lib/series";
 import { viewer } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/tomo";
 
 type Props = { params: Promise<{ jeton: string }> };
 
@@ -33,8 +34,10 @@ export default async function GiftPage({ params }: Props) {
       <Header guest={!userId} />
       <main id="contenu" className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
         <div>
-          <h1 className="title">{title}</h1>
-          <p className="mt-2 text-lg">{wishes.length === 0 ? "La liste est vide pour l'instant. Repasse plus tard." : `${countWishes(wishes)}, à offrir en français. Prends bien le numéro de tome indiqué.`}</p>
+          <PageTitle tomo="cadeaux">
+            <h1 className="title">{title}</h1>
+            <p className="mt-2 text-lg">{wishes.length === 0 ? "La liste est vide pour l'instant. Repasse plus tard." : `${countWishes(wishes)}, à offrir en français. Prends bien le numéro de tome indiqué.`}</p>
+          </PageTitle>
           {wishes.length > 0 && <Disclosure />}
         </div>
         <WishList list={wishes} readOnly />

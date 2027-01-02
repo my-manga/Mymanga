@@ -7,6 +7,7 @@ import { Notify } from "@/components/notify";
 import { requireUser } from "@/lib/supabase/server";
 import { deleteAccount, setAlerts } from "./actions";
 import { ImportForm } from "./import-form";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "Mon compte" };
 
@@ -20,8 +21,10 @@ export default async function AccountPage() {
       <Header />
       <main id="contenu" className="mx-auto max-w-xl space-y-10 px-4 pb-16 [&_h2]:text-xl [&_h2]:font-bold">
         <div>
-          <h1 className="title">Mon compte</h1>
-          <p className="mt-2 break-words text-lg">{email}</p>
+          <PageTitle tomo="compte">
+            <h1 className="title">Mon compte</h1>
+            <p className="mt-2 break-words text-lg">{email}</p>
+          </PageTitle>
         </div>
         {key.data && <section className="space-y-3">
           <h2>Notifications</h2>

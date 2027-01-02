@@ -4,8 +4,9 @@ const FILES = "mymanga-fichiers-1";
 const COVERS = "mymanga-couvertures-1";
 const KEEP = /^\/(collection|achats|commandes|lecture|prets|nouveautes|a-venir|edition\/\d+|tome\/\d+)$/;
 const OFFLINE = "/hors-ligne";
+const BRAND = ["/marque/logo.svg", "/marque/tomo.webp?v=1"]; // pour la page sans réseau
 
-self.addEventListener("install", (e) => e.waitUntil(caches.open(FILES).then((c) => c.add(OFFLINE)).then(() => self.skipWaiting())));
+self.addEventListener("install", (e) => e.waitUntil(caches.open(FILES).then((c) => c.addAll([OFFLINE, ...BRAND])).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const name of await caches.keys()) if (name.startsWith("mymanga-") && name !== PAGES && name !== FILES && name !== COVERS) await caches.delete(name);
   await self.clients.claim();
@@ -18,7 +19,7 @@ self.addEventListener("message", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  if (url.pathname.startsWith("/_next/static/")) e.respondWith(file(e.request, FILES, 150));
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/marque/")) e.respondWith(file(e.request, FILES, 150));
   else if (url.pathname.startsWith("/couverture/petite/")) e.respondWith(file(e.request, COVERS, 600));
   else if (e.request.mode === "navigate") e.respondWith(page(e, url));
 });
@@ -32,7 +33,7 @@ async function file(request, name, max) {
   if (res.ok && !(name === COVERS && res.headers.get("content-type")?.includes("svg"))) {
     await cache.put(request, res.clone());
     // Les vieux fichiers s'accumulent : on garde les plus récents.
-    const old = (await cache.keys()).filter((r) => new URL(r.url).pathname !== OFFLINE);
+    const old = (await cache.keys()).filter((r) => new URL(r.url).pathname !== OFFLINE && !new URL(r.url).pathname.startsWith("/marque/"));
     await Promise.all(old.slice(0, Math.max(0, old.length - max)).map((r) => cache.delete(r)));
   }
   return res;

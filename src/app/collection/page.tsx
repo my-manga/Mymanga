@@ -13,6 +13,7 @@ import { formatRanges } from "@/lib/ranges";
 import { requireUser } from "@/lib/supabase/server";
 import { gapsOf } from "@/lib/volume";
 import type { Shelf as ShelfRow } from "@/lib/types";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "Ma collection" };
 
@@ -54,7 +55,10 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
     <>
       <Header />
       <main id="contenu" className="mx-auto max-w-6xl px-4 pb-16">
-        <h1 className="title">Ma collection</h1>
+        <PageTitle tomo="collection">
+          <h1 className="title">Ma collection</h1>
+          {shelves.length > 0 && <p className="mt-1 text-lg text-soft">Tu as {plural(owned, "tome")}. Il t&apos;en manque {missing} sur {plural(shelves.length, "série")}.</p>}
+        </PageTitle>
         {shelves.length === 0 ? (
           <div className="mt-4 max-w-lg space-y-5">
             <p className="text-lg">Ta bibliothèque est vide. Choisis une série au catalogue, puis indique les tomes que tu as.</p>
@@ -62,7 +66,6 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
           </div>
         ) : (
           <>
-            <p className="mt-1 text-lg text-soft">Tu as {plural(owned, "tome")}. Il t&apos;en manque {missing} sur {plural(shelves.length, "série")}.</p>
             <div className="mt-4 empty:hidden"><InstallHint /></div>
             <nav aria-label="Mes listes" className="mt-4 flex flex-wrap gap-2">
               {unread > 0 && <Link className="button-quiet" href="/lecture">À lire ({unread})</Link>}

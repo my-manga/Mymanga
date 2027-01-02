@@ -5,6 +5,7 @@ import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { formatDay } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "Prêtés" };
 
@@ -20,8 +21,10 @@ export default async function LoansPage() {
       <Header />
       <main id="contenu" className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
         <div>
-          <h1 className="title">Prêtés</h1>
-          <p className="mt-2 text-lg">{loans.length ? "Les plus vieux prêts sont en haut." : "Tous tes tomes sont chez toi. Pour en prêter un, ouvre sa fiche."}</p>
+          <PageTitle tomo="prets">
+            <h1 className="title">Prêtés</h1>
+            <p className="mt-2 text-lg">{loans.length ? "Les plus vieux prêts sont en haut." : "Tous tes tomes sont chez toi. Pour en prêter un, ouvre sa fiche."}</p>
+          </PageTitle>
         </div>
         <ul className="rows">
           {loans.map((l) => (

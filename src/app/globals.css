@@ -1,26 +1,16 @@
 @import "tailwindcss";
 
-/* La librairie le soir : fond nuit, ce sont les couvertures qui éclairent. Jaune étiquette pour agir. */
+/* Plan C : encre, jaune doré, ivoire. Les couvertures éclairent la page, le jaune sert à agir. */
 @theme {
-  --color-paper: #15162b;
-  --color-sheet: #22244a;
-  --color-line: #3a3d6b;
-  --color-ink: #f6f4ee;
-  --color-soft: #b3b5d6;
-  --color-next: #ffd23f;
-  --color-obi: #ff7aa8;
-  --font-display: var(--font-titre), sans-serif;
-  --font-sans: var(--font-texte), sans-serif;
-}
-
-/* Plan C : encre, jaune doré, ivoire. L'accueil seulement, pour l'instant. Étendre au site = déplacer ces valeurs dans @theme. */
-html:has([data-plan-c]) {
   --color-paper: #10121b;
   --color-sheet: #1b1f2b;
   --color-line: #363c50;
   --color-ink: #f7f2e8;
   --color-soft: #b4b8c8;
   --color-next: #ffca08;
+  --color-obi: #ff7aa8;
+  --font-display: var(--font-titre), sans-serif;
+  --font-sans: var(--font-texte), sans-serif;
 }
 
 html { color-scheme: dark; background: var(--color-paper); }
@@ -35,9 +25,9 @@ h1, h2, h3 { text-wrap: balance; }
 
   .title { @apply font-display text-3xl font-black tracking-tight sm:text-4xl; }
   .subtitle { @apply font-display text-xl font-extrabold; }
-  .button { @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-next px-5 font-bold text-paper hover:bg-ink disabled:opacity-60; }
-  .button-quiet { @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-sheet px-5 font-bold hover:bg-line disabled:opacity-60; }
-  .field { @apply min-h-11 w-full rounded-xl border border-line bg-sheet px-4 text-base placeholder:text-soft; }
+  .button { @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-next px-5 font-bold text-paper hover:bg-ink disabled:opacity-60; }
+  .button-quiet { @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-sheet px-5 font-bold hover:bg-line disabled:opacity-60; }
+  .field { @apply min-h-11 w-full rounded-xl border-2 border-line bg-sheet px-4 text-base placeholder:text-soft; }
 
   .cover {
     position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; container-type: inline-size;

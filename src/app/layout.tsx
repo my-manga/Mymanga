@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "MyManga" },
   twitter: { card: "summary_large_image" },
 };
-export const viewport: Viewport = { themeColor: "#15162b", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#10121b", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

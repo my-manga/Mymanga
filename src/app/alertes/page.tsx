@@ -6,6 +6,7 @@ import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { newsOf, type News } from "@/lib/news";
 import { requireUser } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "Alertes" };
 
@@ -23,8 +24,10 @@ export default async function AlertsPage() {
       <MarkSeen />
       <main id="contenu" className="mx-auto max-w-3xl space-y-8 px-4 pb-16">
         <div>
-          <h1 className="title">Alertes</h1>
-          <p className="mt-2 text-lg">{list.length ? "Les tomes qui te manquent et qui viennent de sortir, ou dont on connaît maintenant la date." : "Rien de nouveau dans tes séries. Dès qu'un tome sort ou reçoit une date, il apparaît ici."}</p>
+          <PageTitle tomo="alertes">
+            <h1 className="title">Alertes</h1>
+            <p className="mt-2 text-lg">{list.length ? "Les tomes qui te manquent et qui viennent de sortir, ou dont on connaît maintenant la date." : "Rien de nouveau dans tes séries. Dès qu'un tome sort ou reçoit une date, il apparaît ici."}</p>
+          </PageTitle>
           <p className="mt-1 text-soft">Pour couper une série, ouvre-la et touche « Couper les alertes ». Les notifications se règlent dans <Link className="underline underline-offset-4" href="/compte">ton compte</Link>.</p>
           {list.some((a) => a.isbn13) && <Disclosure />}
         </div>

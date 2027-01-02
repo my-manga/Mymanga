@@ -19,6 +19,7 @@ import { KINDS, type Kind } from "@/lib/versions";
 import type { VolumeQc } from "@/lib/types";
 import { NextVolumeForm } from "./next-volume-form";
 import { RangeForm } from "./range-form";
+import { Tomo } from "@/components/tomo";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string | string[] }> };
 type Edition = { id: number; name: string; status: string; publisher: { name: string }; series: { id: number; title: string; audience: string | null; genres: string[]; origin: string | null; started: number | null; ended: number | null }; follow?: { notify: boolean }[] };
@@ -103,11 +104,14 @@ export default async function EditionPage({ params, searchParams }: Props) {
             <Shelf numbers={numbered.map((v) => v.number!)} owned={numbered.filter((v) => v.owned).map((v) => v.number!)} upcoming={numbered.filter((v) => v.qc?.upcoming || v.ordered).map((v) => v.number!)} /></>}
           </div>
         </div>
-        <section aria-label="La série" className="max-w-prose space-y-4">
-          <dl className="flex flex-wrap gap-x-8 gap-y-3">
-            {facts.map(([term, value]) => <div key={term}><dt className="text-sm text-soft">{term}</dt><dd className="font-bold">{value}</dd></div>)}
-          </dl>
-          {about?.summary && <div>
+        <section aria-label="La série" className="space-y-4">
+          <div className="flex items-end justify-between gap-4">
+            <dl className="flex flex-wrap gap-x-8 gap-y-3">
+              {facts.map(([term, value]) => <div key={term}><dt className="text-sm text-soft">{term}</dt><dd className="font-bold">{value}</dd></div>)}
+            </dl>
+            <Tomo page="serie" />
+          </div>
+          {about?.summary && <div className="max-w-prose">
             {about.summary.length <= 260 ? <p className="leading-relaxed">{about.summary}</p> : (
               // Replié : la grille des tomes, l'usage quotidien, reste à portée de pouce.
               <details className="group">
@@ -121,10 +125,10 @@ export default async function EditionPage({ params, searchParams }: Props) {
           </div>}
           {alike.length > 0 && <a className="inline-flex min-h-11 items-center font-bold underline underline-offset-4" href="#semblables">Voir des séries semblables</a>}
         </section>
-        {userId && <nav aria-label="Que veux-tu faire?" className="grid max-w-md grid-cols-3 rounded-full bg-sheet p-1">
+        {userId && <nav aria-label="Que veux-tu faire?" className="grid max-w-md grid-cols-3 rounded-2xl bg-sheet p-1">
           {([["Mes tomes", "tomes"], ["Ma lecture", "lecture"], ["Fiches", "fiches"]] as const).map(([name, key]) => (
             <Link key={key} scroll={false} href={`/edition/${e.id}${key === "tomes" ? "" : `?vue=${key}`}`} aria-current={view === key ? "page" : undefined}
-              className="flex min-h-11 items-center justify-center rounded-full font-bold text-soft hover:text-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper">{name}</Link>
+              className="flex min-h-11 items-center justify-center rounded-xl font-bold text-soft hover:text-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper">{name}</Link>
           ))}
         </nav>}
         {(!e.follow?.length || (userId && wanted.length > 0)) && <div className="flex flex-wrap gap-2">

@@ -11,6 +11,7 @@ import { filterRows, readFilter } from "@/lib/filter";
 import { describeExpected, describeQcDate, monthOf, todayInQuebec, type QcDateStatus } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 import { NextForm } from "./next-form";
+import { PageTitle } from "@/components/tomo";
 
 const TITLE = "Sorties manga au Québec, mois par mois";
 const DESCRIPTION = "Les prochains mangas en français attendus au Québec : date, prix et liens pour les acheter dans une librairie d'ici.";
@@ -97,8 +98,10 @@ export default async function ComingPage({ searchParams }: { searchParams: Promi
       <Header guest={!userId} />
       <main id="contenu" className="mx-auto max-w-3xl space-y-10 px-4 pb-16">
         <div>
-          <h1 className="title">Sorties au Québec</h1>
-          <p className="mt-1 text-soft">Les dates viennent des librairies et du distributeur d&apos;ici. Souvent, seul le mois est annoncé, et il peut encore changer.</p>
+          <PageTitle tomo="a-venir">
+            <h1 className="title">Sorties au Québec</h1>
+            <p className="mt-1 text-soft">Les dates viennent des librairies et du distributeur d&apos;ici. Souvent, seul le mois est annoncé, et il peut encore changer.</p>
+          </PageTitle>
           {userId && <p className="mt-2 text-soft">Tu vois une date en librairie? Note-la ici. Si deux personnes notent la même, tout le monde la voit.</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             <ShareLink path="/a-venir" title={TITLE} open={false} />

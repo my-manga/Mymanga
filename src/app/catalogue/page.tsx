@@ -10,6 +10,7 @@ import { loadEditions, loadPopularity } from "@/lib/cards";
 import { todayInQuebec } from "@/lib/dates";
 import { hrefOf, matches, readFilter } from "@/lib/filter";
 import { viewer } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "Catalogue de mangas en français", description: "Toutes les séries et éditions françaises : nombre de tomes, couvertures et liens d'achat au Québec.", alternates: { canonical: "/catalogue" } };
 const PAGE = 50;
@@ -43,7 +44,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
     <>
       <Header guest={!userId} />
       <main id="contenu" className="mx-auto max-w-3xl px-4 pb-16">
-        <h1 className="title">Catalogue</h1>
+        <PageTitle tomo="catalogue">
+          <h1 className="title">Catalogue</h1>
+        </PageTitle>
         {/* « tri » et « suivi » sont dans le formulaire : pas besoin de les garder aussi en champs cachés. */}
         <FilterBar path="/catalogue" cards={pool} filter={filter} year={year} count={found.length} kept={kept} own={["tri", "suivi"]}>
           {userId && <FilterSelect name="suivi" label="Mes séries" all="Toutes" value={mine} options={[["oui", "Que je suis"], ["non", "Que je ne suis pas"]]} />}

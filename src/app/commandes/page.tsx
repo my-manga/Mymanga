@@ -5,6 +5,7 @@ import { Header } from "@/components/header";
 import { OrderCard, type Order } from "@/components/order";
 import { describeQcDate, type QcDateStatus } from "@/lib/dates";
 import { requireUser } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "Commandés" };
 
@@ -20,8 +21,10 @@ export default async function OrdersPage() {
       <Header />
       <main id="contenu" className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
         <div>
-          <h1 className="title">Commandés</h1>
-          <p className="mt-2 text-lg">{list.length ? `${list.length === 1 ? "Un tome s'en vient" : `${list.length} tomes s'en viennent`}. Les plus vieilles commandes sont en haut.` : "Aucune commande en attente. Quand tu commandes un tome, ouvre sa fiche et touche « Je l'ai commandé » : tu ne risques plus de l'acheter deux fois."}</p>
+          <PageTitle tomo="commandes">
+            <h1 className="title">Commandés</h1>
+            <p className="mt-2 text-lg">{list.length ? `${list.length === 1 ? "Un tome s'en vient" : `${list.length} tomes s'en viennent`}. Les plus vieilles commandes sont en haut.` : "Aucune commande en attente. Quand tu commandes un tome, ouvre sa fiche et touche « Je l'ai commandé » : tu ne risques plus de l'acheter deux fois."}</p>
+          </PageTitle>
         </div>
         <ul className="rows">
           {list.map((r) => {

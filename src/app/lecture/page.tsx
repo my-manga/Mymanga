@@ -4,6 +4,7 @@ import { markAllRead, toggleRead } from "@/app/actions";
 import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
 import { requireUser } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "À lire" };
 
@@ -22,8 +23,10 @@ export default async function ReadingPage() {
       <Header />
       <main id="contenu" className="mx-auto max-w-3xl space-y-8 px-4 pb-16">
         <div>
-          <h1 className="title">À lire</h1>
-          <p className="mt-2 text-lg">{total === 0 ? "Tu as lu tous les tomes de ta collection." : `${total === 1 ? "Un tome t'attend" : `${total} tomes t'attendent`} dans ta collection.`}</p>
+          <PageTitle tomo="lecture">
+            <h1 className="title">À lire</h1>
+            <p className="mt-2 text-lg">{total === 0 ? "Tu as lu tous les tomes de ta collection." : `${total === 1 ? "Un tome t'attend" : `${total} tomes t'attendent`} dans ta collection.`}</p>
+          </PageTitle>
         </div>
         {total > 20 && (
           <details className="rounded-2xl bg-sheet px-5 py-3">

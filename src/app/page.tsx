@@ -1,8 +1,8 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Cover } from "@/components/cover";
-import { HomeHeader } from "@/components/home-header";
+import { Header } from "@/components/header";
 import { HomeShelf } from "@/components/home-shelf";
 import { Icon } from "@/components/icon";
 import { TopRow } from "@/components/popular";
@@ -15,7 +15,6 @@ import { scanFirst } from "./actions";
 import { LinkSession } from "./connexion/link-session";
 
 export const metadata: Metadata = { title: { absolute: "MyManga : ta collection de mangas en français, au Québec" }, alternates: { canonical: "/" } };
-export const viewport: Viewport = { themeColor: "#10121b", viewportFit: "cover" };
 
 type Fresh = { volume_id: number; title: string; edition_name: string; number: number | null; label: string | null; seen_on: string; local_date: boolean; qc_date_status: QcDateStatus };
 type Soon = { volume_id: number; title: string; number: number | null; label: string | null; released_on: string; precision: "day" | "month"; date_from: string };
@@ -47,8 +46,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
   const { data: volumes } = star ? await supabase.from("volume").select("id, number").eq("edition_id", star.edition_id).gte("number", 1).lte("number", 5) : { data: null };
 
   return (
-    <div data-plan-c>
-      <HomeHeader />
+    <>
+      <Header guest />
       <main id="contenu" className="mx-auto max-w-6xl space-y-4 px-4 pb-16 sm:space-y-8 sm:pt-4">
         {/* Supabase renvoie aussi le lien du courriel ici, avec la session après le « # ». */}
         <LinkSession expired={false} />
@@ -119,6 +118,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
 
         {best && <div className="space-y-10 pt-4 sm:pt-6"><TopRow best={best} more />{tabs.length > 0 && <PopularTabs rows={tabs} />}</div>}
       </main>
-    </div>
+    </>
   );
 }

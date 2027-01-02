@@ -7,6 +7,7 @@ import { Header } from "@/components/header";
 import { loadCards } from "@/lib/cards";
 import { reasonOf, suggest, type Taste } from "@/lib/suggest";
 import { requireUser } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "Suggestions" };
 
@@ -34,8 +35,10 @@ export default async function SuggestionsPage() {
       <Header />
       <main id="contenu" className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
         <div>
-          <h1 className="title">Suggestions</h1>
-          <p className="mt-2 text-lg">{list.length ? "Des séries à découvrir, choisies d'après celles que tu as. Tes étoiles comptent : note tes tomes pour de meilleures suggestions." : tastes.length ? "Rien à suggérer pour l'instant. Suis d'autres séries ou note tes tomes, et reviens voir." : "Ajoute quelques séries à ta collection et on t'en suggérera d'autres dans le même esprit."}</p>
+          <PageTitle tomo="suggestions">
+            <h1 className="title">Suggestions</h1>
+            <p className="mt-2 text-lg">{list.length ? "Des séries à découvrir, choisies d'après celles que tu as. Tes étoiles comptent : note tes tomes pour de meilleures suggestions." : tastes.length ? "Rien à suggérer pour l'instant. Suis d'autres séries ou note tes tomes, et reviens voir." : "Ajoute quelques séries à ta collection et on t'en suggérera d'autres dans le même esprit."}</p>
+          </PageTitle>
           {!tastes.length && <Link className="button mt-4" href="/catalogue">Ouvrir le catalogue</Link>}
           {list.length > 0 && <Disclosure />}
         </div>

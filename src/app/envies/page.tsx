@@ -8,6 +8,7 @@ import { ShareLink } from "@/components/share-link";
 import { countWishes, WishList, type Wish } from "@/components/wishes";
 import { wishesOf } from "@/lib/series";
 import { requireUser } from "@/lib/supabase/server";
+import { PageTitle } from "@/components/tomo";
 
 export const metadata: Metadata = { title: "Mes envies" };
 
@@ -26,7 +27,10 @@ export default async function WishesPage() {
       <Header />
       <main id="contenu" className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
         <div>
-          <h1 className="title">Mes envies</h1>
+          <PageTitle tomo="envies">
+            <h1 className="title">Mes envies</h1>
+            {list.length > 0 && <p className="mt-2 text-lg">{countWishes(list)}. Un tome ajouté à ta collection sort de la liste tout seul.</p>}
+          </PageTitle>
           {list.length === 0 ? (
             <div className="mt-3 space-y-4">
               <p className="text-lg">Ta liste est vide. Ouvre une série ou un tome, puis touche « Ajouter à mes envies ».</p>
@@ -34,7 +38,6 @@ export default async function WishesPage() {
             </div>
           ) : (
             <>
-              <p className="mt-2 text-lg">{countWishes(list)}. Un tome ajouté à ta collection sort de la liste tout seul.</p>
               {priced.length > 1 && <p className="mt-2">{priced.length === list.length ? `Ces ${list.length} tomes` : `Les ${priced.length} tomes dont on a le prix`} coûtent <strong>{formatPrice(total)}</strong> avant taxes.</p>}
               <Disclosure />
             </>

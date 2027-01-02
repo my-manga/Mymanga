@@ -16,7 +16,7 @@ export function Chapters({ groups, children }: { groups: Group[]; children?: Rea
           {groups.length > 1 && <h3 className="font-bold">{g.tome ? `Futur tome ${g.tome}` : "Tome à confirmer"}</h3>}
           <ul className="mt-2 flex flex-wrap gap-2">
             {g.numbers.map((n) => (
-              <li key={n}><a {...out} href={koboUrl(`${g.kobo} Chapitre ${n}`)} aria-label={`Chapitre ${n} sur Kobo`} className="inline-flex min-h-11 min-w-16 items-center justify-center rounded-full bg-sheet px-4 font-bold tabular-nums hover:bg-line">{n}</a></li>
+              <li key={n}><a {...out} href={koboUrl(`${g.kobo} Chapitre ${n}`)} aria-label={`Chapitre ${n} sur Kobo`} className="inline-flex min-h-11 min-w-16 items-center justify-center rounded-xl bg-sheet px-4 font-bold tabular-nums hover:bg-line">{n}</a></li>
             ))}
           </ul>
         </div>

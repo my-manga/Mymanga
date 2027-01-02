@@ -26,6 +26,7 @@ import { DateForm } from "./date-form";
 import { IsbnForm } from "./isbn-form";
 import { LendForm } from "./lend-form";
 import { Versions } from "./versions";
+import { Tomo } from "@/components/tomo";
 
 type Isbn = { isbn13: string; published_year: number | null; french_on: string | null; french_precision: "day" | "month" | null; pages: number | null; height_cm: number | null; authors: string[] | null; min_age: number | null; summary: string | null; cover_hash: string | null; cover_id: number | null; added_on: string; detailed_at: string | null; cover_tried_at: string | null };
 type Volume = {
@@ -130,7 +131,7 @@ export default async function VolumePage({ params }: Props) {
     ["Âge conseillé", fact("min_age") && `${fact("min_age")} ans et plus`],
     ["ISBN", isbn],
   ] as [string, string | number | false | null | undefined][]).filter(([, value]) => value);
-  const step = "flex min-h-11 items-center gap-2 rounded-full bg-sheet px-4 font-bold hover:bg-line";
+  const step = "flex min-h-11 items-center gap-2 rounded-xl bg-sheet px-4 font-bold hover:bg-line";
 
   return (
     <>
@@ -148,10 +149,13 @@ export default async function VolumePage({ params }: Props) {
           <div>
             <h1 className="title leading-tight">{edition.series.title}, {v.label ?? `tome ${v.number}`}</h1>
             <p className="mt-1 text-lg text-soft">{authors.length ? <AuthorLinks names={authors} /> : edition.publisher.name}</p>
-            <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
-              <div><dt className="text-sm text-soft">Sortie en France</dt><dd className={inFrance ? "font-bold" : "text-soft"}>{inFrance ?? "Date inconnue"}</dd></div>
-              <div><dt className="text-sm text-soft">Sortie au Québec</dt><dd className={inQuebec ? "font-bold" : "text-soft"}>{inQuebec ?? "Date inconnue"}{!inQuebec && userId && <>. <a className="underline underline-offset-4" href="#date-quebec">Ajoute-la</a></>}</dd></div>
-            </dl>
+            <div className="mt-4 flex items-end justify-between gap-4">
+              <dl className="flex flex-wrap gap-x-10 gap-y-3">
+                <div><dt className="text-sm text-soft">Sortie en France</dt><dd className={inFrance ? "font-bold" : "text-soft"}>{inFrance ?? "Date inconnue"}</dd></div>
+                <div><dt className="text-sm text-soft">Sortie au Québec</dt><dd className={inQuebec ? "font-bold" : "text-soft"}>{inQuebec ?? "Date inconnue"}{!inQuebec && userId && <>. <a className="underline underline-offset-4" href="#date-quebec">Ajoute-la</a></>}</dd></div>
+              </dl>
+              <Tomo page="tome" />
+            </div>
           </div>
 
           <section aria-label="Ta collection" className={`rounded-2xl p-5 ${owned ? "bg-ink text-paper" : "bg-sheet"}`}>

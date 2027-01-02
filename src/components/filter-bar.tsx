@@ -2,7 +2,7 @@ import Link from "next/link";
 import { activeOf, facetsOf, hrefOf, type EditionCard, type Filter } from "@/lib/filter";
 import { FilterForm } from "./filter-form";
 
-const pill = "inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-line font-bold text-soft hover:text-ink aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:text-paper";
+const pill = "inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-line font-bold text-soft hover:text-ink aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:text-paper";
 
 /**
  * Recherche, première lettre et filtres, pareils sur toutes les listes.
@@ -28,7 +28,7 @@ export function FilterBar({ path, cards, filter, year, count, kept = {}, own = [
       {active && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {activeOf(filter, facets).map(({ field, name }) => (
-            <Link key={field} scroll={false} prefetch={false} href={href({ [field]: undefined })} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-next px-4 font-bold text-paper hover:bg-ink">
+            <Link key={field} scroll={false} prefetch={false} href={href({ [field]: undefined })} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-next px-4 font-bold text-paper hover:bg-ink">
               <span className="sr-only">Retirer le filtre </span>{name}<svg aria-hidden viewBox="0 0 12 12" className="size-3 stroke-current" strokeWidth="2" strokeLinecap="round"><path d="m2 2 8 8m0-8-8 8" /></svg>
             </Link>
           ))}
