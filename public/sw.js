@@ -4,7 +4,7 @@ const FILES = "mymanga-fichiers-1";
 const COVERS = "mymanga-couvertures-1";
 const KEEP = /^\/(collection|achats|commandes|lecture|prets|nouveautes|a-venir|edition\/\d+|tome\/\d+)$/;
 const OFFLINE = "/hors-ligne";
-const BRAND = ["/marque/logo.svg", "/marque/tomo.webp?v=1"]; // pour la page sans réseau
+const BRAND = ["/marque/logo.svg", "/marque/tomo.webp?v=2"]; // pour la page sans réseau
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(FILES).then((c) => c.addAll([OFFLINE, ...BRAND])).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil((async () => {

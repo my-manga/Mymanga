@@ -3,8 +3,8 @@
  * WebP à fond transparent, 640 × 640 px, le renard appuyé sur le bas du cadre.
  * Remplacer un fichier du même nom : augmenter « ?v= », sinon les téléphones gardent l'ancien.
  */
-const pose = <T extends string>(name: T) => `/marque/tomo/${name}.webp?v=1` as const;
-const LIT = "/marque/tomo.webp?v=1";
+const pose = <T extends string>(name: T) => `/marque/tomo/${name}.webp?v=2` as const;
+const LIT = "/marque/tomo.webp?v=2";
 export const TOMO = {
   accueil: LIT,
   catalogue: pose("catalogue"),
@@ -37,7 +37,7 @@ export type TomoPage = keyof typeof TOMO;
 /** Décoratif partout sauf à l'accueil : il n'ajoute rien pour qui écoute la page. */
 export const Tomo = ({ page, alt = "", className = "size-24 sm:size-32" }: { page: TomoPage; alt?: string; className?: string }) => (
   // eslint-disable-next-line @next/next/no-img-element -- déjà réduite, et la transparence doit rester
-  <img src={TOMO[page]} alt={alt} width={640} height={640} className={`shrink-0 object-contain object-bottom drop-shadow-[0_0_1px_rgb(247_242_232/0.7)] ${className}`} />
+  <img src={TOMO[page]} alt={alt} width={640} height={640} className={`shrink-0 object-contain object-bottom ${className}`} />
 );
 
 /** Titre d'une page, avec Tomo à droite. La phrase d'introduction va dedans : il occupe sa hauteur au lieu d'en ajouter. */
