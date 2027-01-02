@@ -47,13 +47,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
   return (
     <div data-plan-c>
       <HomeHeader />
-      <main id="contenu" className="mx-auto max-w-6xl space-y-6 px-4 pb-16 sm:space-y-8 sm:pt-4">
+      <main id="contenu" className="mx-auto max-w-6xl space-y-4 px-4 pb-16 sm:space-y-8 sm:pt-4">
         {/* Supabase renvoie aussi le lien du courriel ici, avec la session après le « # ». */}
         <LinkSession expired={false} />
-        <div className="grid items-center gap-5 lg:grid-cols-[5fr_8fr] lg:gap-10">
+        <div className="grid items-center gap-3 sm:gap-6 lg:grid-cols-[5fr_8fr] lg:gap-10">
           <div>
             <h1 className="font-display text-4xl font-black leading-[1.05] tracking-tight sm:text-6xl lg:text-[3.4rem]">Ta collection.<br />Ton univers.</h1>
-            <p className="mt-3 max-w-md text-pretty sm:mt-5 sm:text-xl">Retrouve tes tomes manquants et suis les sorties manga au Québec.</p>
+            <p className="mt-2 max-w-md text-pretty sm:mt-5 sm:text-xl">Retrouve tes tomes manquants et suis les sorties manga au Québec.</p>
             <div className="mt-4 flex flex-col items-center gap-x-6 gap-y-1 sm:mt-7 sm:flex-row lg:flex-col lg:items-start lg:gap-y-2">
               <Link className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-next px-6 text-lg font-bold text-paper hover:bg-ink sm:w-auto" href="/connexion">Commencer ma collection</Link>
               <Link className="inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-8 hover:text-next lg:px-1" href="/catalogue">Explorer le catalogue</Link>

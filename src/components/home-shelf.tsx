@@ -17,7 +17,7 @@ export function HomeShelf({ sample }: { sample: Sample | null }) {
           {Array.from({ length: COUNT }, (_, i) => i + 1).map((n) => (
             <li key={n} className="relative">
               {n === MISSING ? (
-                <span className="grid aspect-2/3 place-items-center rounded-[3px_6px_6px_3px] border-2 border-dashed border-next text-center text-[10px] font-bold leading-tight sm:text-sm">
+                <span className="grid aspect-2/3 place-items-center rounded-[3px_6px_6px_3px] border-2 border-dashed border-next text-center text-[10px] font-bold leading-tight sm:text-sm lg:text-[11px] xl:text-xs">
                   <span><span className="block font-display text-lg font-black text-next sm:text-3xl">{n}</span><span className="max-sm:sr-only">Tome manquant</span></span>
                 </span>
               ) : (

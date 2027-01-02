@@ -59,7 +59,7 @@ h1, h2, h3 { text-wrap: balance; }
   .panel { @apply rounded-2xl border border-line/60 bg-sheet; }
   .more { @apply inline-flex min-h-11 shrink-0 items-center font-bold text-next underline-offset-4 hover:underline; }
   /* Le soleil derrière Tomo : sans lui, un renard noir se perd sur un fond noir. */
-  .sun { background: radial-gradient(circle at 50% 42%, #ffb91f 0 34%, #b87708 58%, transparent 59%), radial-gradient(circle at 50% 42%, rgb(255 176 20 / .3) 55%, transparent 71%); }
+  .sun { background: radial-gradient(circle closest-side at 50% 46%, #ffb91f 50%, #c47f0a 84%, rgb(255 176 20 / .28) 86%, transparent) no-repeat; }
 
   .rail { @apply -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3; scroll-padding-inline: 1rem; scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
   .rows { @apply mt-4 space-y-5; }
