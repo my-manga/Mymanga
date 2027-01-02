@@ -5,7 +5,7 @@ import { coverOrigin, coverPath, hostedCover } from "../src/lib/covers";
 import data from "../src/lib/covers.json";
 import { pickBooks } from "../src/lib/pick-cover";
 
-const batches = data as { source: string; date: string; files: Record<string, string> }[];
+const batches = data as unknown as { source: string; date: string; files: Record<string, string> }[];
 const all = batches.flatMap((b) => Object.entries(b.files).map(([key, name]) => ({ key, name, source: b.source })));
 const ask = (tome: string, taille = "petite") => GET(new Request("http://site.test/"), { params: Promise.resolve({ taille, tome }) });
 function base(answer: (table: string, url: URL) => unknown) {

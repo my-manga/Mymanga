@@ -3,7 +3,7 @@ import data from "./covers.json";
 /** « editeur » : image choisie à la main. « bnf » : image de la BnF, à citer avec sa date de récupération. */
 type Batch = { source: string; date: string; files: Record<string, string> };
 /** Clé : le tome, ou « v » et la version. Valeur : le nom du fichier, vide si aucune source n'a d'image. */
-const FILES = new Map((data as Batch[]).flatMap(({ source, date, files }) => Object.entries(files).map(([key, name]) => [key, { source, date, name }] as const)));
+const FILES = new Map((data as unknown as Batch[]).flatMap(({ source, date, files }) => Object.entries(files).map(([key, name]) => [key, { source, date, name }] as const)));
 
 export type Volume = number | null | (number | undefined)[];
 const keysOf = (volume: Volume | undefined, version?: number | null) =>
