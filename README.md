@@ -99,6 +99,7 @@ Copier ensuite `app-release.apk` vers `public/mymanga.apk`. La clé reste hors d
 
 ## Séries populaires
 L'ordre vient des consultations, sur douze mois, de l'article de Wikipédia en français de chaque série ([données CC0](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/documentation/access-policy.html), usage commercial permis). `scripts/popularity-lib.ts` relie une série à son article, par Wikidata ou par la liste `ARTICLES`. La fonction `popularite` (`npm run function:popularite` pour la rebâtir) relit les chiffres chaque mois. Sans coordonnées dans l'en-tête, Wikimedia permet 10 requêtes par minute. AniList est exclu : ses conditions interdisent les services de suivi de mangas.
+
 ## Changer d'adresse
 Chaque changement oblige les membres à se reconnecter et à réactiver leurs notifications. Dans cet ordre :
 
