@@ -1,7 +1,7 @@
 /**
  * Met en fichiers les couvertures des nouveaux tomes : npm run couvertures
  *   --base fichier.json   lit le catalogue d'un fichier plutôt que de la base
- *   --images dossier      prend l'image déjà téléchargée, nommée par son ISBN, plutôt que de la redemander
+ *   --images dossier      prend l'image déjà téléchargée, nommée par son ISBN (vide : la BnF n'en a pas), plutôt que de la redemander
  *   --max 50              s'arrête après ce nombre de tomes
  * Une image déposée dans public/couvertures/<isbn>.webp (ou tome-<id>.webp) devient la couverture du tome, avant celle de la BnF.
  */
@@ -42,7 +42,7 @@ let stopped = "";
 /** L'image, null si la BnF n'en a pas (elle répond alors 500). Tout autre refus arrête la recherche. */
 async function fromBnf(isbn: string): Promise<Buffer | null | undefined> {
   const local = args.images && `${args.images}/${isbn}`;
-  if (local && existsSync(local)) return readFileSync(local);
+  if (local && existsSync(local)) { const image = readFileSync(local); return image.length ? image : null; }
   if (stopped) return undefined;
   try {
     const res = await fetch(BNF + isbn, { headers: { "User-Agent": "catalogue-manga/1.0" }, signal: AbortSignal.timeout(30_000) });
