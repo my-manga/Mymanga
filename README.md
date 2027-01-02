@@ -99,6 +99,13 @@ Copier ensuite `app-release.apk` vers `public/mymanga.apk`. La clé reste hors d
 
 ## Séries populaires
 L'ordre vient des consultations, sur douze mois, de l'article de Wikipédia en français de chaque série ([données CC0](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/documentation/access-policy.html), usage commercial permis). `scripts/popularity-lib.ts` relie une série à son article, par Wikidata ou par la liste `ARTICLES`. La fonction `popularite` (`npm run function:popularite` pour la rebâtir) relit les chiffres chaque mois. Sans coordonnées dans l'en-tête, Wikimedia permet 10 requêtes par minute. AniList est exclu : ses conditions interdisent les services de suivi de mangas.
+## Changer d'adresse
+Chaque changement oblige les membres à se reconnecter et à réactiver leurs notifications. Dans cet ordre :
+
+1. Ajoute le domaine au projet Vercel, puis l'enregistrement DNS demandé. Attends que le site réponde à la nouvelle adresse.
+2. Dans Supabase, « Authentication », « URL Configuration » : mets la nouvelle adresse dans « Site URL » et ajoute son `/auth/callback` dans « Redirect URLs », sans retirer l'ancien.
+3. Change `SITE_URL` dans Vercel (production), puis publie. Ne redirige pas l'ancienne adresse : les applications pas encore mises à jour s'ouvrent dessus.
+4. Déploie la fonction `notifications`, puis demande aux membres d'installer la nouvelle application par-dessus l'ancienne.
 
 ## Vérifier
 ```bash

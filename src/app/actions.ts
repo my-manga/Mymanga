@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AFTER_LOGIN, resumeAfterLogin } from "@/lib/after-login";
 import { todayInQuebec } from "@/lib/dates";
 import { toIsbn13 } from "@/lib/isbn";
 import { inRanges, parseRanges } from "@/lib/ranges";
-import { siteUrl } from "@/lib/site";
+import { loginSite } from "@/lib/site";
 import { createClient, createLinkClient, requireUser, viewer } from "@/lib/supabase/server";
 import { isKind, KINDS } from "@/lib/versions";
 
@@ -36,7 +36,7 @@ export async function sendCode(_: FormState, form: FormData): Promise<FormState>
   const email = String(form.get("email") ?? "").trim();
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Entre une adresse courriel valide." };
   const supabase = createLinkClient();
-  const site = siteUrl();
+  const site = loginSite((await headers()).get("host"));
   const { error } = await supabase.auth.signInWithOtp({ email, options: site ? { emailRedirectTo: `${site}/auth/callback` } : undefined });
   if (error) {
     console.error("sendCode", error.code);
