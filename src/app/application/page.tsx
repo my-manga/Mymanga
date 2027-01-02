@@ -16,7 +16,7 @@ export default async function AppPage() {
           {/* eslint-disable-next-line @next/next/no-img-element -- petite image déjà à la bonne taille */}
           <img src="/icones/192.png" alt="" width={88} height={88} className="size-16 shrink-0 sm:size-22" />
           <h1 className="title min-w-0 flex-1 leading-tight">MyManga sur ton téléphone</h1>
-          <Tomo page="application" className="size-20 self-end max-[380px]:size-16 sm:size-28" />
+          <Tomo page="application" className="size-24 self-end max-[380px]:size-20 sm:size-32" />
         </div>
         <p className="text-lg">Gratuit, sans magasin d&apos;applications. Tu l&apos;ouvres par son icône, en plein écran, et ta collection reste consultable sans réseau.</p>
         <InstallGuide />
