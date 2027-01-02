@@ -13,6 +13,16 @@
   --font-sans: var(--font-texte), sans-serif;
 }
 
+/* Plan C : encre, jaune doré, ivoire. L'accueil seulement, pour l'instant. Étendre au site = déplacer ces valeurs dans @theme. */
+html:has([data-plan-c]) {
+  --color-paper: #10121b;
+  --color-sheet: #1b1f2b;
+  --color-line: #363c50;
+  --color-ink: #f7f2e8;
+  --color-soft: #b4b8c8;
+  --color-next: #ffca08;
+}
+
 html { color-scheme: dark; background: var(--color-paper); }
 body { color: var(--color-ink); font-family: var(--font-sans); }
 h1, h2, h3 { text-wrap: balance; }
@@ -45,6 +55,11 @@ h1, h2, h3 { text-wrap: balance; }
 
   .backdrop { position: absolute; inset: 0 0 auto; z-index: -1; height: 26rem; overflow: hidden; mask-image: linear-gradient(#000, transparent); }
   .backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(40px) saturate(1.3); opacity: .45; transform: scale(1.2); }
+
+  .panel { @apply rounded-2xl border border-line/60 bg-sheet; }
+  .more { @apply inline-flex min-h-11 shrink-0 items-center font-bold text-next underline-offset-4 hover:underline; }
+  /* Le soleil derrière Tomo : sans lui, un renard noir se perd sur un fond noir. */
+  .sun { background: radial-gradient(circle at 50% 42%, #ffb91f 0 34%, #b87708 58%, transparent 59%), radial-gradient(circle at 50% 42%, rgb(255 176 20 / .3) 55%, transparent 71%); }
 
   .rail { @apply -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3; scroll-padding-inline: 1rem; scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
   .rows { @apply mt-4 space-y-5; }

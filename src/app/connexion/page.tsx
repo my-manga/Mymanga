@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div>
         <h1 className="title leading-tight">Vois d&apos;un coup d&apos;œil les tomes qui te manquent</h1>
         <p className="mt-3 text-lg">Entre ton courriel. On t&apos;envoie un courriel de connexion, sans mot de passe à retenir.</p>
-        {after && <p className="mt-3 font-bold">{parseAfter(after).follow ? "La série que tu as choisie sera suivie dès que tu seras connecté." : "Tu reviendras à ton tome dès que tu seras connecté."}</p>}
+        {after && <p className="mt-3 font-bold">{parseAfter(after).follow ? "La série que tu as choisie sera suivie dès que tu seras connecté." : after === "scan" ? "Le scanneur s'ouvrira dès que tu seras connecté." : "Tu reviendras à ton tome dès que tu seras connecté."}</p>}
       </div>
       <LinkSession expired={(await searchParams).lien === "expire"} />
       <ForgetOffline />

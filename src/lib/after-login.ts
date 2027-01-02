@@ -4,6 +4,7 @@ import type { createClient } from "./supabase/server";
 export const AFTER_LOGIN = "apres";
 
 export function parseAfter(value: string | undefined): { path: string; follow: number | null } {
+  if (value === "scan") return { path: "/scan", follow: null };
   const m = /^(suivre|tome):([1-9]\d{0,14})$/.exec(value ?? "");
   if (!m) return { path: "/collection", follow: null };
   return m[1] === "suivre" ? { path: `/edition/${m[2]}`, follow: Number(m[2]) } : { path: `/tome/${m[2]}`, follow: null };

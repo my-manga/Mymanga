@@ -31,8 +31,13 @@ export async function loadCards(): Promise<Card[]> {
   return cards.map((c) => ({ ...c, authors: authorsOf(c.title, c.authors) }));
 }
 
-export const loadPopularity = () =>
-  everything<Popularity>((a, b) => connect(DAY).from("series_popularity").select("series_id, views, until").order("series_id").range(a, b));
+export async function loadPopularity(): Promise<Popularity[]> {
+  const rows = await everything<Popularity>((a, b) => connect(DAY).from("series_popularity").select("series_id, views, until").order("series_id").range(a, b));
+  // En aperçu, avant le premier chargement de la table, des consultations relevées à la main. Jamais en production.
+  if (rows.length || process.env.VERCEL_ENV === "production") return rows;
+  const { until, views } = (await import("@/data/popularite-apercu.json")).default;
+  return views.map(([series_id, views]) => ({ series_id: series_id!, views: views!, until }));
+}
 
 type Row = { id: number; name: string; status: string; publisher: { name: string }; series: { id: number; title: string; search_key: string; aliases: string[]; audience: string | null; genres: string[]; origin: string | null; ended: number | null }; volume: { count: number }[]; cover: { id: number }[] };
 

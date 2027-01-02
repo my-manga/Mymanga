@@ -25,6 +25,13 @@ async function loginFirst(after: string): Promise<never> {
   redirect("/connexion");
 }
 
+/** Le scanneur ajoute à une collection : un visiteur se connecte, puis y arrive. */
+export async function scanFirst(): Promise<void> {
+  const { userId } = await viewer();
+  if (userId) redirect("/scan");
+  await loginFirst("scan");
+}
+
 async function resume(supabase: Awaited<ReturnType<typeof createClient>>) {
   const store = await cookies();
   const after = store.get(AFTER_LOGIN)?.value;
