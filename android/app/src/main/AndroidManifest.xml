@@ -6,6 +6,7 @@
         <meta-data android:name="asset_statements" android:resource="@string/lien_site" />
         <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true" android:label="MyManga">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="@string/ouverture" />
+            <meta-data android:name="android.support.customtabs.trusted.ADDITIONAL_TRUSTED_ORIGINS" android:resource="@array/autres_adresses" />
             <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/nuit" />
             <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/nuit" />
             <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/accueil_centre" />
@@ -22,6 +23,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${site}" />
+                <data android:host="${ancien}" />
             </intent-filter>
         </activity>
         <!-- Obligatoire : sans cet écran, l'application plante à l'ouverture. -->
