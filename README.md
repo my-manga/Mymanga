@@ -97,6 +97,9 @@ MYMANGA_CLE=chemin/mymanga.jks MYMANGA_CLE_MDP=… gradle -p android assembleRel
 
 Copier ensuite `app-release.apk` vers `public/mymanga.apk`. La clé reste hors du dépôt : une autre clé obligerait à désinstaller, puis à changer l'empreinte dans `public/.well-known/assetlinks.json`.
 
+## Séries populaires
+L'ordre vient des consultations, sur douze mois, de l'article de Wikipédia en français de chaque série ([données CC0](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/documentation/access-policy.html), usage commercial permis). `scripts/popularity-lib.ts` relie une série à son article, par Wikidata ou par la liste `ARTICLES`. La fonction `popularite` (`npm run function:popularite` pour la rebâtir) relit les chiffres chaque mois. Sans coordonnées dans l'en-tête, Wikimedia permet 10 requêtes par minute. AniList est exclu : ses conditions interdisent les services de suivi de mangas.
+
 ## Vérifier
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build

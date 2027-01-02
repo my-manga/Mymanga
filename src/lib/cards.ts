@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { authorsOf } from "./authors";
 import type { EditionCard } from "./filter";
+import type { Popularity } from "./popular";
 import type { Card } from "./suggest";
 import { supabaseEnv } from "./supabase/env";
 import { searchKey } from "./text";
@@ -29,6 +30,9 @@ export async function loadCards(): Promise<Card[]> {
   const cards = await everything<Card>((a, b) => supabase.from("series_card").select("*").order("series_id").range(a, b));
   return cards.map((c) => ({ ...c, authors: authorsOf(c.title, c.authors) }));
 }
+
+export const loadPopularity = () =>
+  everything<Popularity>((a, b) => connect(DAY).from("series_popularity").select("series_id, views, until").order("series_id").range(a, b));
 
 type Row = { id: number; name: string; status: string; publisher: { name: string }; series: { id: number; title: string; search_key: string; aliases: string[]; audience: string | null; genres: string[]; origin: string | null; ended: number | null }; volume: { count: number }[]; cover: { id: number }[] };
 

@@ -19,5 +19,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ids.push(...data.map((e) => e.id as number));
     if (data.length < PAGE) break;
   }
-  return ["", "/catalogue", "/nouveautes", "/a-venir", "/application", ...ids.map((id) => `/edition/${id}`)].map((path) => ({ url: `${site}${path}` }));
+  return ["", "/catalogue", "/populaires", "/nouveautes", "/a-venir", "/application", ...ids.map((id) => `/edition/${id}`)].map((path) => ({ url: `${site}${path}` }));
 }

@@ -68,6 +68,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
               {unread > 0 && <Link className="button-quiet" href="/lecture">À lire ({unread})</Link>}
               <Link className="button-quiet" href="/envies">Mes envies{wishes.count! > 0 && ` (${wishes.count})`}</Link>
               <Link className="button-quiet" href="/suggestions">Suggestions</Link>
+              <Link className="button-quiet" href="/populaires">Populaires</Link>
               {orders.count! > 0 && <Link className="button-quiet" href="/commandes">Commandés ({orders.count})</Link>}
               {loans.count! > 0 && <Link className="button-quiet" href="/prets">Prêtés ({loans.count})</Link>}
             </nav>

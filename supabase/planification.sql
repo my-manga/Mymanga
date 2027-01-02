@@ -11,3 +11,6 @@ select cron.schedule('notifications', '23 * * * *',
 -- Dates et prix de deux librairies du Québec, le lundi de 5 h à 17 h environ, deux ISBN à la fois.
 select cron.schedule('librairies', '*/5 10-21 * * 1',
   $$ select net.http_post(url := 'https://bjfnvtikjaxcnntfbjfc.supabase.co/functions/v1/librairies', body := '{}'::jsonb, timeout_milliseconds := 60000) $$);
+-- Popularité des séries, du 2 au 4 du mois : Wikimedia a alors compté tout le mois d'avant.
+select cron.schedule('popularite', '*/5 * 2-4 * *',
+  $$ select net.http_post(url := 'https://bjfnvtikjaxcnntfbjfc.supabase.co/functions/v1/popularite', body := '{}'::jsonb, timeout_milliseconds := 60000) $$);

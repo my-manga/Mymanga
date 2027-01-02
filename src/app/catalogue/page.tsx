@@ -5,7 +5,8 @@ import { Cover } from "@/components/cover";
 import { FilterBar } from "@/components/filter-bar";
 import { FilterSelect } from "@/components/filter-form";
 import { Header } from "@/components/header";
-import { loadEditions } from "@/lib/cards";
+import { PopularSource } from "@/components/popular";
+import { loadEditions, loadPopularity } from "@/lib/cards";
 import { todayInQuebec } from "@/lib/dates";
 import { hrefOf, matches, readFilter } from "@/lib/filter";
 import { viewer } from "@/lib/supabase/server";
@@ -15,7 +16,7 @@ const PAGE = 50;
 const MAX = 1000;
 
 type Params = Record<string, string | string[] | undefined>;
-const SORTS: Record<string, string> = { longues: "Plus longues d'abord", courtes: "Plus courtes d'abord", ajouts: "Dernières ajoutées" };
+const SORTS: Record<string, string> = { populaires: "Plus populaires d'abord", longues: "Plus longues d'abord", courtes: "Plus courtes d'abord", ajouts: "Dernières ajoutées" };
 
 export default async function CataloguePage({ searchParams }: { searchParams: Promise<Params> }) {
   const [{ supabase, userId }, params, cards] = await Promise.all([viewer(), searchParams, loadEditions()]);
@@ -29,7 +30,10 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const mine = userId && (params.suivi === "oui" || params.suivi === "non") ? params.suivi : "";
   const pool = mine ? cards.filter((c) => followed.has(c.id) === (mine === "oui")) : cards;
   const found = pool.filter((c) => matches(c, filter, year));
-  if (sort === "ajouts") found.sort((a, b) => b.id - a.id);
+  if (sort === "populaires") {
+    const views = new Map((await loadPopularity()).map((p) => [p.series_id, p.views]));
+    found.sort((a, b) => (views.get(b.series_id) ?? -1) - (views.get(a.series_id) ?? -1));
+  } else if (sort === "ajouts") found.sort((a, b) => b.id - a.id);
   else if (sort) found.sort((a, b) => (sort === "longues" ? b.volumes - a.volumes : a.volumes - b.volumes));
   const rows = found.slice(0, limit);
   const kept = { ...(sort && { tri: sort }), ...(mine && { suivi: mine }) };
@@ -46,6 +50,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           <FilterSelect name="tri" label="Ordre" all="Par titre" value={sort} options={Object.entries(SORTS)} />
         </FilterBar>
         {found.length > 0 && <p className="mt-5 text-soft">{found.length} {narrowed ? `résultat${found.length > 1 ? "s" : ""}` : "éditions au catalogue"}</p>}
+        {sort === "populaires" && <PopularSource className="mt-2" />}
         {rows.length === 0 && <p className="mt-6">{query ? `Rien ne correspond à « ${query} »${Object.keys(filter).length > 1 || mine ? " avec ces filtres" : ""}. Essaie un seul mot du titre ou de l'auteur.` : narrowed ? "Aucune série avec ces filtres. Retires-en un." : "Le catalogue est vide. Lance l'import pour le remplir."}</p>}
         {query && Object.keys(filter).length === 1 && rows.length < 5 && (demande
           ? <p role="status" className="mt-4 font-bold">{demande === "limite" ? "Tu as déjà fait 50 demandes. On s'en occupe d'abord." : "C'est noté. Les séries demandées sont ajoutées en premier."}</p>

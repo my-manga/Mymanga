@@ -3,6 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Cover } from "@/components/cover";
 import { Header } from "@/components/header";
+import { PopularRows } from "@/components/popular";
+import { loadCards, loadPopularity } from "@/lib/cards";
+import { popular } from "@/lib/popular";
 import { viewer } from "@/lib/supabase/server";
 import { LinkSession } from "./connexion/link-session";
 
@@ -17,8 +20,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
   if (error) redirect("/connexion?lien=expire");
   const { supabase, userId } = await viewer();
   if (userId) redirect("/collection");
-  const fresh = await supabase.from("new_releases").select("volume_id, title, number, label").order("seen_on", { ascending: false }).order("volume_id").limit(12);
+  const [fresh, cards, views] = await Promise.all([
+    supabase.from("new_releases").select("volume_id, title, number, label").order("seen_on", { ascending: false }).order("volume_id").limit(12),
+    loadCards(), loadPopularity().catch(() => []), // l'accueil s'ouvre même sans classement
+  ]);
   if (fresh.error) throw fresh.error;
+  const best = popular(cards, views, 3);
 
   return (
     <>
@@ -53,6 +60,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
             </ul>
           </section>
         )}
+        {best && <PopularRows best={best} more />}
       </main>
     </>
   );
