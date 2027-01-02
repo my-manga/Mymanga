@@ -16,7 +16,7 @@ import { authorsOf } from "@/lib/authors";
 import { loadCards } from "@/lib/cards";
 import { chaptersOf } from "@/lib/chapters";
 import { byAuthors, inSameSpirit } from "@/lib/suggest";
-import { HOSTED_COVERS } from "@/lib/hosted-covers";
+import { coverOrigin } from "@/lib/covers";
 import { describeQcDate, formatDay, frenchRelease, todayInQuebec } from "@/lib/dates";
 import { viewer } from "@/lib/supabase/server";
 import type { VolumeQc } from "@/lib/types";
@@ -115,8 +115,7 @@ export default async function VolumePage({ params }: Props) {
   // La BnF demande la date à laquelle ses données, puis ses images, ont été récupérées.
   const source = book[0];
   const read_at = source && (source.detailed_at ? dayOf(source.detailed_at) : formatDay(source.added_on));
-  const seen_at = source && (source.cover_tried_at ? dayOf(source.cover_tried_at) : formatDay(source.added_on));
-  const fromBnf = source && !HOSTED_COVERS.has(source.isbn13) && !source.cover_hash && !source.cover_id;
+  const image = coverOrigin(v.id, shown);
   const wished = !!v.wish?.length;
   const authors = authorsOf(edition.series.title, fact("authors") as string[] | null);
   const inFrance = frenchRelease(v.volume_isbn.filter((i) => !v.variant.some((x) => x.isbn13 === i.isbn13)));
@@ -280,7 +279,7 @@ export default async function VolumePage({ params }: Props) {
             <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
               {facts.map(([term, value]) => <div key={term} className="min-w-0"><dt className="text-sm text-soft">{term}</dt><dd className="font-bold break-words">{value}</dd></div>)}
             </dl>
-            <p className="mt-4 text-sm text-soft">{isbn && HOSTED_COVERS.has(isbn) ? "Couverture de l'éditeur. Informations" : "Couverture et informations"} : Bibliothèque nationale de France{isbn && fact("cover_hash") ? <> et <a className="underline" href={`https://inventaire.io/entity/isbn:${isbn}`}>Inventaire</a></> : isbn && fact("cover_id") ? <> et <a className="underline" href={`https://openlibrary.org/isbn/${isbn}`}>Open Library</a></> : null}.{source && ` Récupération : informations le ${read_at}${fromBnf ? `, couverture le ${seen_at}` : ""}.`}</p>
+            <p className="mt-4 text-sm text-soft">{image?.source === "editeur" ? "Couverture de l'éditeur. Informations" : "Couverture et informations"} : Bibliothèque nationale de France{!image && isbn && fact("cover_hash") ? <> et <a className="underline" href={`https://inventaire.io/entity/isbn:${isbn}`}>Inventaire</a></> : !image && isbn && fact("cover_id") ? <> et <a className="underline" href={`https://openlibrary.org/isbn/${isbn}`}>Open Library</a></> : null}.{source && ` Récupération : informations le ${read_at}${image?.source === "bnf" ? `, couverture le ${formatDay(image.date)}` : ""}.`}</p>
           </section>
 
           {owned && (

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useState, useTransition, type ReactNode, type SubmitEvent } from "react";
-import { Cover } from "@/components/cover";
+import { CoverFace } from "@/components/cover-face";
 import { ShopLinks } from "@/components/buy";
 import { toIsbn13 } from "@/lib/isbn";
 import { formatDay } from "@/lib/dates";
@@ -79,7 +79,7 @@ export function Scanner({ editions, disclosure }: { editions: Edition[]; disclos
       {found ? (
         <>
           <div role="status" className={`flex items-center gap-5 rounded-2xl p-5 ${have || waiting ? "bg-next text-paper" : "bg-sheet"}`}>
-            <Cover className="w-28 shrink-0" volume={found.volume_id} version={found.variant_id} title={found.title} number={found.number} eager />
+            <CoverFace className="w-28 shrink-0" src={found.cover} title={found.title} number={found.number} eager />
             <div className="min-w-0">
             <p className="title leading-tight">{added ? "Ajouté" : found.owned ? "Tu l'as déjà" : have ? "Tu as ce tome" : waiting ? "Déjà commandé" : "Tu ne l'as pas"}</p>
             <p className="mt-2 text-xl font-bold">{found.title}, {found.label ?? `tome ${found.number}`}</p>

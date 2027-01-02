@@ -19,7 +19,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.startsWith("/_next/static/")) e.respondWith(file(e.request, FILES, 150));
-  else if (url.pathname.startsWith("/couverture/petite/")) e.respondWith(file(e.request, COVERS, 600));
+  else if (/^\/(couvertures\/p|couverture\/petite)\//.test(url.pathname)) e.respondWith(file(e.request, COVERS, 600));
   else if (e.request.mode === "navigate") e.respondWith(page(e, url));
 });
 

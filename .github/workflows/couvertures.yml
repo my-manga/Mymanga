@@ -1,0 +1,35 @@
+# Chaque mardi, met en fichiers les couvertures des nouveaux tomes. Sans nouveauté, aucun commit, donc aucun déploiement.
+# Il faut deux variables de dépôt (Settings > Secrets and variables > Actions > Variables), les mêmes valeurs publiques que le site.
+name: Couvertures
+on:
+  schedule: [{ cron: "17 9 * * 2" }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: couvertures
+jobs:
+  couvertures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - id: lecture
+        run: npm run couvertures
+        continue-on-error: true
+      - run: npx vitest run tests/couvertures.test.ts
+      - name: Garder les nouvelles images
+        run: |
+          git add public/couvertures src/lib/covers.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Ajoute les couvertures des nouveaux tomes"
+          git push
+      # Un refus de la BnF reste visible, mais n'empêche pas de garder ce qui est déjà là.
+      - if: steps.lecture.outcome == 'failure'
+        run: exit 1

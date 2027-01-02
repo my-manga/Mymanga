@@ -2,9 +2,10 @@
 
 import { toIsbn13 } from "@/lib/isbn";
 import { shops, type Shop } from "@/lib/buy";
+import { coverPath } from "@/lib/covers";
 import { requireUser } from "@/lib/supabase/server";
 
-export type Found = { volume_id: number; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; owned: boolean;
+export type Found = { cover: string | null; volume_id: number; edition_id: number; title: string; edition_name: string; number: number | null; label: string | null; owned: boolean;
   variant_id: number | null; variant_name: string | null; mine: string[]; jackets: { id: number; name: string; owned: boolean }[] | null;
   orders: { name: string | null; ordered_on: string; note: string | null; noted_on: string | null }[] | null };
 export type ScanResult = { isbn: string; found: Found | null; buy: Shop[] };
@@ -14,7 +15,8 @@ type Client = Awaited<ReturnType<typeof requireUser>>["supabase"];
 async function find(supabase: Client, isbn: string): Promise<Found | null> {
   const { data, error } = await supabase.rpc("find_isbn", { isbn });
   if (error) throw error;
-  return (data as Found[])[0] ?? null;
+  const found = (data as Omit<Found, "cover">[])[0];
+  return found ? { ...found, cover: coverPath(found.volume_id, found.variant_id, false) } : null;
 }
 
 function checked(raw: string) {
