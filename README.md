@@ -97,6 +97,14 @@ MYMANGA_CLE=chemin/mymanga.jks MYMANGA_CLE_MDP=… gradle -p android assembleRel
 
 Copier ensuite `app-release.apk` vers `public/mymanga.apk`. La clé reste hors du dépôt : une autre clé obligerait à désinstaller, puis à changer l'empreinte dans `public/.well-known/assetlinks.json`.
 
+## Changer d'adresse
+Chaque changement oblige les membres à se reconnecter et à réactiver leurs notifications. Dans cet ordre :
+
+1. Ajoute le domaine au projet Vercel, puis l'enregistrement DNS demandé. Attends que le site réponde à la nouvelle adresse.
+2. Dans Supabase, « Authentication », « URL Configuration » : mets la nouvelle adresse dans « Site URL » et ajoute son `/auth/callback` dans « Redirect URLs », sans retirer l'ancien.
+3. Change `SITE_URL` dans Vercel (production), puis publie. Ne redirige pas l'ancienne adresse : les applications pas encore mises à jour s'ouvrent dessus.
+4. Déploie la fonction `notifications`, puis demande aux membres d'installer la nouvelle application par-dessus l'ancienne.
+
 ## Vérifier
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build

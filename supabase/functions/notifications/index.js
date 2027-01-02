@@ -3,7 +3,7 @@ function describeQcDate(date, status) {
   if (!date || status === "unknown") return "Date au Québec inconnue";
   const d = /* @__PURE__ */ new Date(`${date}T12:00:00Z`);
   const month = d.toLocaleDateString("fr-CA", { month: "long", year: "numeric", timeZone: "UTC" });
-  const day = d.toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const day = d.toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/^1 /, "1er ");
   if (status === "month") return month;
   if (status === "estimated") return `vers ${month}, estimation`;
   if (status === "mine") return `${day}, ta date`;
@@ -83,7 +83,7 @@ async function send(device, message, keys, site) {
 }
 
 // supabase/functions/notifications/source.ts
-var SITE = Deno.env.get("SITE_URL") ?? "https://mymanga-qc.vercel.app";
+var SITE = Deno.env.get("SITE_URL") ?? "https://mymanga.myrion.ca";
 async function rpc(name, body) {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/${name}`, {

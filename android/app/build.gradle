@@ -1,7 +1,10 @@
 plugins { id 'com.android.application' version '8.13.0' }
 
 // L'application ouvre le site : une mise à jour du site n'exige pas de nouveau fichier.
-def site = 'mymanga-qc.vercel.app'
+def site = 'mymanga.myrion.ca'
+// La première adresse reste reconnue : ses liens s'ouvrent aussi dans l'application.
+def ancien = 'mymanga-qc.vercel.app'
+def lien = { """{\\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"https://${it}\\"}}""" }
 
 android {
     namespace 'ca.mymanga.app'
@@ -11,11 +14,12 @@ android {
         applicationId 'ca.mymanga.app' // définitif : le changer obligerait à réinstaller
         minSdk 24
         targetSdk 36
-        versionCode 1
-        versionName '1.0'
-        manifestPlaceholders = [site: site]
+        versionCode 2
+        versionName '1.1'
+        manifestPlaceholders = [site: site, ancien: ancien]
         resValue 'string', 'ouverture', "https://${site}/collection"
-        resValue 'string', 'lien_site', """[{\\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"https://${site}\\"}}]"""
+        resValue 'string', 'lien_site', "[${lien(site)}, ${lien(ancien)}]"
+        resValue 'string', 'ancien_site', "https://${ancien}"
     }
     // La clé reste hors du dépôt. Sans elle, le fichier bâti n'est pas signé.
     signingConfigs {

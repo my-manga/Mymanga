@@ -6,7 +6,7 @@ import { importVersions } from "../scripts/versions-lib";
 import { importCatalogue } from "../scripts/import-lib";
 import { checkDatabaseUrl, migrate, setEnv } from "../scripts/migrate-lib";
 import { readCsv } from "../src/lib/csv";
-import { siteUrl } from "../src/lib/site";
+import { loginSite, siteUrl } from "../src/lib/site";
 import { testDb } from "./helpers";
 
 it("prépare une base neuve avec le vrai catalogue, et se relance sans rien doubler", async () => {
@@ -66,4 +66,10 @@ it("trouve l'adresse du site sur Vercel", () => {
   expect(siteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "mymanga.vercel.app" })).toBe("https://mymanga.vercel.app");
   expect(siteUrl({ SITE_URL: "https://mymanga.ca/", VERCEL_PROJECT_PRODUCTION_URL: "x" })).toBe("https://mymanga.ca");
   expect(siteUrl({})).toBeNull();
+  const env = { SITE_URL: "https://mymanga.ca" };
+  expect(loginSite("mymanga.ca", env)).toBe("https://mymanga.ca");
+  expect(loginSite("mymanga-qc.vercel.app", env)).toBe("https://mymanga-qc.vercel.app");
+  expect(loginSite("pirate.example", env)).toBe("https://mymanga.ca");
+  expect(loginSite(null, env)).toBe("https://mymanga.ca");
+  expect(loginSite("mymanga-qc.vercel.app", {})).toBeNull();
 });

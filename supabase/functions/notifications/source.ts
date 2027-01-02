@@ -3,7 +3,7 @@ import { messageOf, newKeys, send, type Keys, type Push } from "../../../src/lib
 /** Appelée par pg_cron chaque heure, et par le site juste après une activation. N'accepte aucune donnée : la base réserve chaque envoi une seule fois. */
 declare const Deno: { env: { get(name: string): string | undefined }; serve(handler: () => Promise<Response>): void };
 
-const SITE = Deno.env.get("SITE_URL") ?? "https://mymanga-qc.vercel.app";
+const SITE = Deno.env.get("SITE_URL") ?? "https://mymanga.myrion.ca";
 
 async function rpc<T>(name: string, body: object): Promise<T> {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
